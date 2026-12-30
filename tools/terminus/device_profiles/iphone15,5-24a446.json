@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "status": "same kernelcache, profile and RemoteCall offsets as iPhone15,4 / 24A446; not run on this phone",
+  "machine": "iPhone15,5",
+  "build": "24A446",
+  "device": "iPhone 15 Plus",
+  "chip": "A16",
+  "hwx_cpu_subtype": 6,
+  "source": "iPhone15,4 / 24A446 row; the iPhone15,5 27.0.1 IPSW kernelcache sha256 matches b508b34e17ded04ea54c51399bc486592fb75b8d4629b9bf0c30fbc36d0071b2",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x40cc000",
+    "text_exec_base": "0xfffffff00a388000",
+    "trace_ring_base": "0xfffffff00b098c70",
+    "trace_ring_counter": "0xfffffff00b0b0c70",
+    "scratch_base": "0xfffffff00af9d000",
+    "host_vm_info64_control_base": "0xfffffff00aed00f0",
+    "host_vm_info64_data_base": "0xfffffff00af5d650",
+    "bulk_read_control_base": "0xfffffff00aed01e0",
+    "bulk_read_data_base": "0xfffffff00af5d8ec",
+    "bulk_read_ack_control_base": "0xfffffff00aed0118",
+    "bulk_read_ack_data_base": "0xfffffff00af5d7f0"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446Phone15 (shared with iPhone15,4)",
+  "runtime_validated": false,
+  "kernel_sha256": "b508b34e17ded04ea54c51399bc486592fb75b8d4629b9bf0c30fbc36d0071b2"
+}

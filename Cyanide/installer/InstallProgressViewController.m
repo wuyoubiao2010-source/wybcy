@@ -1,0 +1,322 @@
+//
+//  InstallProgressViewController.m
+//  Cyanide
+//
+
+#import "InstallProgressViewController.h"
+#import "PackageQueue.h"
+#import "CYIconBadge.h"
+#import "../SettingsViewController.h"
+#import "../LogTextView.h"
+#import "../LogColors.h"
+#import "../LogViewController.h"
+#import "../TaskRop/RemoteCall.h"
+
+@interface InstallProgressViewController ()
+@property (nonatomic, strong) UILabel *bannerLabel;
+@property (nonatomic, strong) LogTextView *logView;
+@property (nonatomic, strong) UIActivityIndicatorView *spinner;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIBarButtonItem *hideOrDoneButton;
+@property (nonatomic, strong) UIButton *retryButton;
+@property (nonatomic, strong) NSLayoutConstraint *retryButtonWidth;
+@property (nonatomic, strong) NSLayoutConstraint *logBelowBanner;
+@property (nonatomic, strong) NSLayoutConstraint *logBelowBar;
+@property (nonatomic, readwrite, assign) BOOL completed;
+@property (nonatomic, assign) BOOL needsRestart;
+@property (nonatomic, assign) BOOL needsReopen;
+@property (nonatomic, assign) BOOL didPromptForHideHomeBarRespring;
+@end
+
+@implementation InstallProgressViewController
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.view.backgroundColor = log_background_color();
+    self.title = @"Activity";
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationItem.hidesBackButton = YES;
+    self.modalInPresentation = NO;
+
+    self.bannerLabel = log_banner();
+    self.bannerLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.bannerLabel];
+
+    UIView *separator = [[UIView alloc] init];
+    separator.translatesAutoresizingMaskIntoConstraints = NO;
+    separator.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    [self.view addSubview:separator];
+
+    self.logView = [[LogTextView alloc] initWithFrame:CGRectZero];
+    self.logView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.logView];
+
+    // Blurred footer
+    UIBlurEffect *blur = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
+    UIVisualEffectView *footer = [[UIVisualEffectView alloc] initWithEffect:blur];
+    footer.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:footer];
+
+    UIView *footerDivider = [[UIView alloc] init];
+    footerDivider.translatesAutoresizingMaskIntoConstraints = NO;
+    footerDivider.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    [footer.contentView addSubview:footerDivider];
+
+    self.spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    self.spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    self.spinner.color = [UIColor colorWithWhite:0.75 alpha:1.0];
+    [self.spinner startAnimating];
+    [footer.contentView addSubview:self.spinner];
+
+    self.statusLabel = [[UILabel alloc] init];
+    self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.statusLabel.text = @"Running — stay here until complete.";
+    self.statusLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightRegular];
+    self.statusLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    self.statusLabel.numberOfLines = 1;
+    self.statusLabel.adjustsFontSizeToFitWidth = YES;
+    self.statusLabel.minimumScaleFactor = 0.8;
+    [footer.contentView addSubview:self.statusLabel];
+
+    // Run Again button: zero-width and hidden while running, expanded only
+    // when the chain run fails to acquire KRW (a clean, same-boot-retryable
+    // miss). The width constraint keeps the status label's layout stable in
+    // both states without activating/deactivating constraints.
+    self.retryButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.retryButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.retryButton setTitle:@"Run Again" forState:UIControlStateNormal];
+    self.retryButton.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    [self.retryButton setTitleColor:[UIColor colorWithRed:0.40 green:0.78 blue:1.0 alpha:1.0]
+                           forState:UIControlStateNormal];
+    self.retryButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    self.retryButton.hidden = YES;
+    self.retryButton.clipsToBounds = YES;
+    [self.retryButton addTarget:self
+                         action:@selector(didTapRetry)
+               forControlEvents:UIControlEventTouchUpInside];
+    [footer.contentView addSubview:self.retryButton];
+    self.retryButtonWidth = [self.retryButton.widthAnchor constraintEqualToConstant:0.0];
+    self.retryButtonWidth.active = YES;
+
+    self.logBelowBanner = [separator.topAnchor constraintEqualToAnchor:self.bannerLabel.bottomAnchor constant:12];
+    self.logBelowBar = [separator.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.bannerLabel.topAnchor      constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
+        [self.bannerLabel.leadingAnchor  constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:12],
+        [self.bannerLabel.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-12],
+
+        [separator.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor],
+        [separator.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [separator.heightAnchor   constraintEqualToConstant:0.5],
+
+        [self.logView.topAnchor      constraintEqualToAnchor:separator.bottomAnchor],
+        // Inside the safe area at the sides, or the log can be dragged sideways
+        // by its insets in landscape.
+        [self.logView.leadingAnchor  constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor],
+        [self.logView.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor],
+        [self.logView.bottomAnchor   constraintEqualToAnchor:footer.topAnchor],
+
+        [footer.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor],
+        [footer.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [footer.bottomAnchor   constraintEqualToAnchor:self.view.bottomAnchor],
+        [footer.heightAnchor   constraintEqualToConstant:64.0],
+
+        [footerDivider.topAnchor      constraintEqualToAnchor:footer.topAnchor],
+        [footerDivider.leadingAnchor  constraintEqualToAnchor:footer.leadingAnchor],
+        [footerDivider.trailingAnchor constraintEqualToAnchor:footer.trailingAnchor],
+        [footerDivider.heightAnchor   constraintEqualToConstant:0.5],
+
+        [self.spinner.leadingAnchor      constraintEqualToAnchor:footer.safeAreaLayoutGuide.leadingAnchor constant:20.0],
+        [self.spinner.centerYAnchor      constraintEqualToAnchor:footer.safeAreaLayoutGuide.topAnchor constant:22.0],
+        [self.statusLabel.leadingAnchor  constraintEqualToAnchor:self.spinner.trailingAnchor constant:12.0],
+        [self.statusLabel.trailingAnchor constraintEqualToAnchor:self.retryButton.leadingAnchor constant:-8.0],
+        [self.statusLabel.centerYAnchor  constraintEqualToAnchor:self.spinner.centerYAnchor],
+
+        [self.retryButton.trailingAnchor constraintEqualToAnchor:footer.safeAreaLayoutGuide.trailingAnchor constant:-16.0],
+        [self.retryButton.centerYAnchor  constraintEqualToAnchor:self.spinner.centerYAnchor],
+    ]];
+
+    self.hideOrDoneButton = [[UIBarButtonItem alloc] initWithTitle:@"Hide"
+                                                             style:UIBarButtonItemStylePlain
+                                                            target:self
+                                                            action:@selector(didTapDone)];
+    self.navigationItem.rightBarButtonItems = @[self.hideOrDoneButton, log_share_button(self)];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(didReceiveCompleteNotification:)
+                                                 name:kSettingsActionsDidCompleteNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(didReceiveStatusNotification:)
+                                                 name:kSettingsApplyStatusDidChangeNotification
+                                               object:nil];
+}
+
+- (void)viewWillLayoutSubviews
+{
+    [super viewWillLayoutSubviews];
+    // The color of the blurred footer over this screen's background.
+    log_use_dark_sheet(self, [UIColor colorWithRed:0.14 green:0.145 blue:0.157 alpha:1.0]);
+    // In landscape the banner would leave no room for the log.
+    BOOL low = self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact;
+    self.bannerLabel.hidden = low;
+    (low ? self.logBelowBanner : self.logBelowBar).active = NO;
+    (low ? self.logBelowBar : self.logBelowBanner).active = YES;
+}
+
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)didReceiveStatusNotification:(NSNotification *)note
+{
+    if (self.completed) return;
+    NSString *text = note.userInfo[kSettingsApplyStatusTextKey];
+    self.statusLabel.text = text.length ? text : @"Running — stay here until complete.";
+}
+
+- (void)didReceiveCompleteNotification:(NSNotification *)note
+{
+    if (self.completed) return;
+    // Another action can be refused, and say so, while this run goes on. The
+    // run's own notice comes when it is no longer in flight.
+    if (settings_run_in_flight()) return;
+    self.completed = YES;
+    [self.spinner stopAnimating];
+    self.spinner.hidden = YES;
+    NSNumber *successValue = note.userInfo[kSettingsActionsDidCompleteSuccessKey];
+    BOOL success = successValue ? successValue.boolValue : YES;
+    NSString *message = note.userInfo[kSettingsActionsDidCompleteMessageKey];
+    self.statusLabel.text = message.length
+        ? message
+        : (success ? @"All tweaks applied in-session." : @"Failed — check the log above.");
+    self.statusLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    BOOL partial = success && [note.userInfo[kSettingsActionsDidCompletePartialKey] boolValue];
+    self.statusLabel.textColor = partial
+        ? [UIColor colorWithRed:1.0 green:0.72 blue:0.28 alpha:1.0]
+        : success
+        ? [UIColor colorWithRed:0.38 green:0.90 blue:0.55 alpha:1.0]
+        : [UIColor colorWithRed:1.0 green:0.38 blue:0.32 alpha:1.0];
+    self.title = partial ? @"Done with Warnings" : (success ? @"Complete" : @"Failed");
+    self.hideOrDoneButton.title = @"Done";
+    // Offer a one-tap retry only for the main chain run's KRW-acquire
+    // failure — a clean miss that is fully re-entrant in the same boot
+    // (the actions lock is already released by the time this notification
+    // fires). Never when the injection wedged: re-running there hangs again,
+    // and the Restart Cyanide alert owns that case.
+    BOOL canRetry = !success &&
+        [message isEqualToString:kSettingsRunKRWFailedMessage] &&
+        !remote_call_init_wedged();
+    // Running again can't work until the device was restarted.
+    self.needsRestart = !success &&
+        ([message isEqualToString:kSettingsRunNeedsRestartMessage] ||
+         [message isEqualToString:kSettingsRunKASLRFailedMessage]);
+    self.needsReopen = !success && [message isEqualToString:kSettingsRunNeedsReopenMessage];
+    [self.retryButton setTitle:self.needsRestart ? @"Restart…" : self.needsReopen ? @"Close…" : @"Run Again"
+                      forState:UIControlStateNormal];
+    BOOL showButton = canRetry || self.needsRestart || self.needsReopen;
+    self.retryButton.hidden = !showButton;
+    self.retryButtonWidth.constant = showButton ? 90.0 : 0.0;
+    if (success &&
+        self.promptsForHideHomeBarRespring &&
+        settings_hide_home_bar_respring_pending()) {
+        [self scheduleHideHomeBarRespringPrompt];
+    }
+}
+
+// Cyanide's own reboot asks through a SpringBoard session, which is what can't
+// be opened here. A shortcut with Apple's restart action works without one.
+- (void)showRestartOptions
+{
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Restart Needed"
+                         message:@"Cyanide can't run again until the device restarts.\n\n"
+                                 @"By hand: Settings → General → Shut Down, then turn the device on again.\n\n"
+                                 @"With one tap: make a shortcut named “Restart Device” with the Shut Down action set to Restart. "
+                                 @"Run Shortcut then starts it from here."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    void (^add)(NSString *, NSString *) = ^(NSString *title, NSString *link) {
+        [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            [UIApplication.sharedApplication openURL:[NSURL URLWithString:link] options:@{} completionHandler:nil];
+        }]];
+    };
+    add(@"Run Shortcut", @"shortcuts://run-shortcut?name=Restart%20Device");
+    add(@"Create Shortcut", @"shortcuts://create-shortcut");
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)showCloseOption
+{
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Close Cyanide?"
+                         message:@"To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Close Cyanide" style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction *action) {
+        // Off the main thread and with the usual cleanup, like SIGTERM.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            settings_best_effort_termination_cleanup("closed to run again");
+            _Exit(0);
+        });
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)didTapRetry
+{
+    if (self.needsReopen) {
+        [self showCloseOption];
+        return;
+    }
+    if (self.needsRestart) {
+        [self showRestartOptions];
+        return;
+    }
+    // Re-arm the progress UI and re-run the chain in the same mode as the
+    // last invocation. The next completion notification lands back in
+    // didReceiveCompleteNotification: and updates this screen again.
+    self.retryButton.hidden = YES;
+    self.retryButtonWidth.constant = 0.0;
+    self.completed = NO;
+    self.title = @"Activity";
+    self.hideOrDoneButton.title = @"Hide";
+    self.statusLabel.text = @"Running — stay here until complete.";
+    self.statusLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightRegular];
+    self.statusLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
+    self.spinner.hidden = NO;
+    [self.spinner startAnimating];
+    settings_rerun_last_actions();
+}
+
+- (void)scheduleHideHomeBarRespringPrompt
+{
+    if (self.didPromptForHideHomeBarRespring) return;
+    self.didPromptForHideHomeBarRespring = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (!self.view.window) return;
+        settings_present_hide_home_bar_respring_prompt(self);
+    });
+}
+
+- (void)didTapDone
+{
+    UINavigationController *nav = self.navigationController;
+    if (self.completed && nav.viewControllers.firstObject != self &&
+        self.keepsQueueOpen && [PackageQueue sharedQueue].pendingCount > 0) {
+        CYFadeToChanges(nav.view, ^{
+            log_restore_sheet(self);
+            [nav popViewControllerAnimated:NO];
+        }, nil);
+        return;
+    }
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end

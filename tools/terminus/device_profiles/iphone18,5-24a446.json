@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "status": "new exact 24A446 kernelcache; target profile addresses derived from it, ANE geometry taken from the iPhone 17 H16/hwx-10 carrier, RemoteCall globals/threads drafted by rcfinder from 24A446H18; not run on this phone",
+  "machine": "iPhone18,5",
+  "build": "24A446",
+  "device": "iPhone 17e",
+  "chip": "A19",
+  "hwx_cpu_subtype": 10,
+  "hwx_carrier_family": "H18",
+  "source": "iPhone18,5 27.0.1 24A446 IPSW kernelcache; target_profile.py for base addresses and host stats; ANE/H16 geometry compared with iPhone18,3 / 24A446; rcfinder draft from 24A446H18 for allproc/PID hash/platform policy and thread fields",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x4af4000",
+    "text_exec_base": "0xfffffe000ac70000",
+    "host_vm_info64_control_base": "0xfffffe000b84c128",
+    "host_vm_info64_data_base": "0xfffffe000b94d030",
+    "bulk_read_control_base": "0xfffffe000b84c218",
+    "bulk_read_data_base": "0xfffffe000b94d2cc",
+    "bulk_read_ack_control_base": "0xfffffe000b84c150",
+    "bulk_read_ack_data_base": "0xfffffe000b94d1d0",
+    "trace_ring_base": "0xfffffe000baba670",
+    "trace_ring_counter": "0xfffffe000bad2670",
+    "scratch_base": "0xfffffe000bacf670"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446H18_5 (rcfinder draft from 24A446H18)",
+  "runtime_validated": false,
+  "kernel_sha256": "d9c88fa58f250292f4c75cbc470c12000c91a65514b263169d69ebbdd7cfd1de",
+  "firmware": {
+    "ipsw_sha256": "defadf7bede8ff1de677c97cad34708d17e9124e77cbb4e26d259d714f147feb",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/dad095d6-083a-4ff2-a2be-29503e316461/iPhone18,5_27.0.1_24A446_Restore.ipsw"
+  },
+  "evidence": {
+    "graphics_data_base": "0xfffffe000bab5c48",
+    "graphics_data_size": "0x1ca48",
+    "host_stats_signature": "0xfffffe000acedef4",
+    "host_stats_variant": "umull",
+    "scratch_kind": "trace-ring-tail",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "status": "new exact 24A446 kernelcache; A15 target profile addresses from it; PID-hash-only RemoteCall target; not run on this phone",
+  "machine": "iPhone14,6",
+  "build": "24A446",
+  "device": "iPhone SE (3rd generation)",
+  "chip": "A15",
+  "hwx_cpu_subtype": 5,
+  "source": "iPhone14,6 27.0.1 24A446 IPSW kernelcache; target_profile.py for base addresses and host stats; H11/hwx-5 H18 carrier geometry compared with iPhone14,7; rcfinder draft from 24A446H18Phone14 for PID hash and A15 thread fields (allproc/platform policy absent)",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3f88000",
+    "text_exec_base": "0xfffffff00a1f0000",
+    "host_vm_info64_control_base": "0xfffffff00ad340f0",
+    "host_vm_info64_data_base": "0xfffffff00adc2650",
+    "bulk_read_control_base": "0xfffffff00ad341e0",
+    "bulk_read_data_base": "0xfffffff00adc28ec",
+    "bulk_read_ack_control_base": "0xfffffff00ad34118",
+    "bulk_read_ack_data_base": "0xfffffff00adc27f0",
+    "trace_ring_base": "0xfffffff00af54800",
+    "trace_ring_counter": "0xfffffff00af6c800",
+    "scratch_base": "0xfffffff00af69800"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446H18Phone14_6 (A15 thread fields, PID hash 0xfffffff00adfc1f8, allproc/platform policy 0)",
+  "runtime_validated": false,
+  "kernel_sha256": "786677a1a0b88923ecb509052f84ead50771cb6c653c59ebccc2562cf2409e71",
+  "firmware": {
+    "ipsw_sha256": "8828610a59676f8d18166af8afb2bb672209921a2ab4fa2d66d488807a78eddc",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/9c45896c-4c75-4721-9342-82c383f1eaee/iPhone14,6_27.0.1_24A446_Restore.ipsw"
+  },
+  "evidence": {
+    "graphics_data_base": "0xfffffff00af4fdd8",
+    "graphics_data_size": "0x1ca48",
+    "host_stats_signature": "0xfffffff00a238a48",
+    "host_stats_variant": "umull",
+    "scratch_kind": "trace-ring-tail",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28"
+  }
+}

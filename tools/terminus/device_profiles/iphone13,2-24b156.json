@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "status": "same A14 24B156 kernelcache as iPhone13,1/13,3/13,4; target profile and PID-hash-only RemoteCall target shared; ANE plan from target.m (subtype 4); Experimental opt-in, not run on hardware",
+  "machine": "iPhone13,2",
+  "build": "24B156",
+  "device": "iPhone 12",
+  "chip": "A14",
+  "hwx_cpu_subtype": 4,
+  "source": "iPhone13,2/13,3 27.2.1 24B156 IPSW kernelcache sha256 2f50ac8d8c1f846e0e856c6034a397ecf8b337921d25e956c90026de2ed0e591, shared by all four A14 iPhone 12 variants",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3ef8000",
+    "text_exec_base": "0xfffffff00a194000",
+    "host_vm_info64_control_base": "0xfffffff00acec0f0",
+    "host_vm_info64_data_base": "0xfffffff00ad7a650",
+    "bulk_read_control_base": "0xfffffff00acec1e0",
+    "bulk_read_data_base": "0xfffffff00ad7a8ec",
+    "bulk_read_ack_control_base": "0xfffffff00acec118",
+    "bulk_read_ack_data_base": "0xfffffff00ad7a7f0",
+    "trace_ring_base": "0xfffffff00aec1280",
+    "trace_ring_counter": "0xfffffff00aed9280",
+    "scratch_base": "0xfffffff00aed6280"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24B156A14 (shared with all four A14 24B156 variants; PID-hash-only)",
+  "runtime_validated": false,
+  "kernel_sha256": "2f50ac8d8c1f846e0e856c6034a397ecf8b337921d25e956c90026de2ed0e591",
+  "firmware": {
+    "ipsw_sha256": "11490c24e2d0b65d1cc8e4ea0180bae3e1b815200817b47e311c4a67bf3b9c3d",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/b7f407dc-c729-4c40-8d78-f9d3b4114bc8/iPhone13,2,iPhone13,3_27.2.1_24B156_Restore.ipsw"
+  },
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "legacy",
+    "plan_supported": true,
+    "unsupported_reasons": []
+  }
+}

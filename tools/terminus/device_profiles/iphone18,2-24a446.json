@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "status": "candidate",
+  "machine": "iPhone18,2",
+  "build": "24A446",
+  "os_version": "27.0.1",
+  "kernel_version": "Darwin Kernel Version 27.0.0: Thu Aug 13 21:41:35 PDT 2026; root:xnu-13432.2.10~2/RELEASE_ARM64_T8150",
+  "kernel_sha256": "349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3",
+  "ane_interface": "com.apple.driver.AppleH16ANEInterface",
+  "ane_interface_version": "10.19.6",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x49b8000",
+    "trace_ring_base": "0xfffffe000b980ee0",
+    "trace_ring_counter": "0xfffffe000b998ee0",
+    "scratch_base": "0xfffffe000b9c1000",
+    "scratch_size": "0x3000",
+    "text_exec_base": "0xfffffe000ab44000",
+    "text_exec_probe_size": "0x100000",
+    "host_vm_info64_control_base": "0xfffffe000b714128",
+    "host_vm_info64_data_base": "0xfffffe000b815030",
+    "host_vm_info64_size": "0x1a0",
+    "bulk_read_control_base": "0xfffffe000b714218",
+    "bulk_read_data_base": "0xfffffe000b8152cc",
+    "bulk_read_ack_control_base": "0xfffffe000b714150",
+    "bulk_read_ack_data_base": "0xfffffe000b8151d0"
+  },
+  "evidence": {
+    "host_stats_signature": "0xfffffe000abc1ef4",
+    "host_stats_variant": "umull",
+    "graphics_data_base": "0xfffffe000b97c4b8",
+    "graphics_data_size": "0x1ca48",
+    "trace_ring_offset": "0x4a28",
+    "trace_counter_offset": "0x1ca28",
+    "hwx_cpu_subtype": 10,
+    "hwx_subtype_source": "Native Vision.framework/*.H18.espresso.hwx header at offset 8 (0x0000000a), extracted from the 27.0.1 filesystem.",
+    "ane_planar_consumer": "0xfffffe0008c45a50 (hint) / 0xfffffe0008c45a58 (prologue)",
+    "ane_planar_consumer_stack_frame_size": "0x250",
+    "ane_planar_immediate_caller": "0xfffffe0008c5b93c (hint) / 0xfffffe0008c5b944 (prologue)",
+    "ane_planar_immediate_stack_frame_size": "0x2b0",
+    "ane_geometry": "Retains the 24A446 H18 carrier geometry verified on iPhone19,2: read 237/238, UMAX 93/94, zero 105/106, readPostObjectLinkOffset 0x2710, exactBindVectorOffset 0x160, zeroMapCount 2. The two ANE parser functions have the same prologues, stack-frame sizes and field accesses as the iPhone19,2 24A446 build; the only instruction difference observed is pacibsp.",
+    "vm_window": "0xfffffe (kernelcache outer __TEXT vmaddr 0xfffffe0007004000; t1sz_boot 0x11)",
+    "sptm": "The kernel includes __DATA_SPTM and the DeviceTree carries sptm-* properties, so the machine_thread layout includes kredzonestack and matches the 24A446 A19/A20 offsets (cpu_data 0x1b8, rop_pid 0x1d0, jop_pid 0x1d8)."
+  },
+  "not_validated": [
+    "No on-device krw_init/proof run yet.",
+    "The zero carrier is zero_h18_template with the header subtype retargeted from 11 to 10 (zero_h18_s10_template). The H18 prompt/parser geometry is assumed from the shared H16 ANE kext; only the two parser function frames above were compared statically.",
+    "Cyanide RemoteCall/JOP/TH_IN_MACH_EXCEPTION handling has not been exercised on this build."
+  ]
+}

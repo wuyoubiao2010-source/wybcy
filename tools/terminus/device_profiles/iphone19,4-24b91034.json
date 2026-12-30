@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "Exact iPhone19,4 / 24B91034 kernelcache; iPhone Duo 27.2.1",
+  "machine": "iPhone19,4",
+  "build": "24B91034",
+  "device": "iPhone Duo",
+  "chip": "A20 Pro",
+  "kernel_sha256": "76c97588efa58617be1efcd4281ee207255fbd4ad8e3cf4354b21d07a9e2fef4",
+  "hwx_cpu_subtype": 11,
+  "runtime_validated": false,
+  "status": "iPhone Duo 27.2.1 target; admitted by the allowlist, not confirmed with Cyanide",
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "legacy",
+    "plan_supported": true,
+    "unsupported_reasons": []
+  }
+}

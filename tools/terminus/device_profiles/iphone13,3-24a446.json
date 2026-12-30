@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "status": "same kernelcache as iPhone13,2 / 24A446; target profile and PID-hash-only RemoteCall shared; not run on hardware",
+  "machine": "iPhone13,3",
+  "build": "24A446",
+  "device": "iPhone 12 Pro",
+  "chip": "A14",
+  "hwx_cpu_subtype": 4,
+  "hwx_carrier_family": "H18",
+  "source": "Shared with iPhone13,2 / 24A446 (identical IPSW kernelcache, sha256 76e0da7892f11a1ff7265cf217306c1211434682a2f398f6bfd7a042d7611fd4)",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3eb4000",
+    "text_exec_base": "0xfffffff00a158000",
+    "host_vm_info64_control_base": "0xfffffff00acac0f0",
+    "host_vm_info64_data_base": "0xfffffff00ad39650",
+    "bulk_read_control_base": "0xfffffff00acac1e0",
+    "bulk_read_data_base": "0xfffffff00ad398ec",
+    "bulk_read_ack_control_base": "0xfffffff00acac118",
+    "bulk_read_ack_data_base": "0xfffffff00ad397f0",
+    "trace_ring_base": "0xfffffff00ae806f0",
+    "trace_ring_counter": "0xfffffff00ae986f0",
+    "scratch_base": "0xfffffff00ae956f0"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446H13Phone13_3 (shared with iPhone13,2; PID-hash-only)",
+  "runtime_validated": false,
+  "kernel_sha256": "76e0da7892f11a1ff7265cf217306c1211434682a2f398f6bfd7a042d7611fd4"
+}

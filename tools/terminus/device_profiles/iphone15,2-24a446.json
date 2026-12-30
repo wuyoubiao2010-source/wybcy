@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "status": "addresses run in Terminus on this phone with other carriers; not run with Cyanide",
+  "machine": "iPhone15,2",
+  "build": "24A446",
+  "device": "iPhone 14 Pro",
+  "chip": "A16",
+  "hwx_cpu_subtype": 6,
+  "source": "Terminus PR #40; ANE carriers of iPhone15,4",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3e9c000",
+    "trace_ring_base": "0xfffffff00ae66050",
+    "trace_ring_counter": "0xfffffff00ae7e050",
+    "scratch_base": "0xfffffff00ad6d000",
+    "text_exec_base": "0xfffffff00a164000",
+    "host_vm_info64_control_base": "0xfffffff00aca00f0",
+    "host_vm_info64_data_base": "0xfffffff00ad2d650",
+    "bulk_read_control_base": "0xfffffff00aca01e0",
+    "bulk_read_data_base": "0xfffffff00ad2d8ec",
+    "bulk_read_ack_control_base": "0xfffffff00aca0118",
+    "bulk_read_ack_data_base": "0xfffffff00ad2d7f0"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446Phone14Pro",
+  "runtime_validated": false,
+  "kernel_sha256": "21a5fb87331651900521616a94e0222f4ff8e6ed53af6679bea3a1f440271abb"
+}

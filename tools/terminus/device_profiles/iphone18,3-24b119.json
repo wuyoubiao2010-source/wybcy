@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "status": "existing exact target profile; RemoteCall target added from the exact kernelcache; not hardware-tested",
+  "machine": "iPhone18,3",
+  "build": "24B119",
+  "device": "iPhone 17",
+  "chip": "A19",
+  "hwx_cpu_subtype": 10,
+  "source": "iPhone18,3 27.2 24B119 IPSW kernelcache sha256 0046b5a3fd54e79640a5afdce942e16530f5883b8d11399dbac5c27fb4ed5ac9; target profile row retained; RemoteCall globals derived with rcfinder from the exact kernelcache",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x4a88000",
+    "text_exec_base": "0xfffffe000ac08000",
+    "host_vm_info64_control_base": "0xfffffe000b7e0128",
+    "host_vm_info64_data_base": "0xfffffe000b8e1030",
+    "bulk_read_control_base": "0xfffffe000b7e0218",
+    "bulk_read_data_base": "0xfffffe000b8e12cc",
+    "bulk_read_ack_control_base": "0xfffffe000b7e0150",
+    "bulk_read_ack_data_base": "0xfffffe000b8e11d0",
+    "trace_ring_base": "0xfffffe000ba4ddf0",
+    "trace_ring_counter": "0xfffffe000ba65df0",
+    "scratch_base": "0xfffffe000ba91000"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24B119A19",
+  "runtime_validated": false,
+  "kernel_sha256": "0046b5a3fd54e79640a5afdce942e16530f5883b8d11399dbac5c27fb4ed5ac9",
+  "firmware": {
+    "ipsw_sha256": "efd2e4edf6e822356df5ef21ebefeb061e39f3c46d91159623975c3577c6485e",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/fd6e15e5-2710-4a00-821d-215fdcf1af95/iPhone18,3_27.2_24B119_Restore.ipsw",
+    "version": "27.2"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "addresses": {
+    "bulk_read_ack_control_base": "0xfffffe000b7cc150",
+    "bulk_read_ack_data_base": "0xfffffe000b8cd1d0",
+    "bulk_read_control_base": "0xfffffe000b7cc218",
+    "bulk_read_data_base": "0xfffffe000b8cd2cc",
+    "host_vm_info64_control_base": "0xfffffe000b7cc128",
+    "host_vm_info64_data_base": "0xfffffe000b8cd030",
+    "host_vm_info64_size": "0x1a0",
+    "image_size": "0x4a74000",
+    "scratch_base": "0xfffffe000ba7d000",
+    "scratch_size": "0x3000",
+    "static_kernel_base": "0xfffffe000700c000",
+    "text_exec_base": "0xfffffe000abf8000",
+    "text_exec_probe_size": "0x100000",
+    "trace_ring_base": "0xfffffe000ba3a300",
+    "trace_ring_counter": "0xfffffe000ba52300"
+  },
+  "ane_interface": "com.apple.driver.AppleH16ANEInterface",
+  "build": "24B156",
+  "evidence": {
+    "ane_planar_consumer": "0xfffffe0008d529fc",
+    "ane_planar_helper": "0xfffffe0008d6afb4",
+    "ane_planar_immediate_caller": "0xfffffe0008d69b30",
+    "bulk_flavor_3_table_index": 7,
+    "bulk_flavor_5_table_index": 2,
+    "capabilities": "0xfef",
+    "compiler_arch": "h18",
+    "exact_bind_vector_offset": "0x160",
+    "host_stats_signature": "0xfffffe000ac77308",
+    "host_stats_variant": "umull",
+    "hwx_cpu_subtype": 10,
+    "read_post_object_link_offset": 0,
+    "read_sink_planes": [
+      235,
+      236
+    ],
+    "read_template": "read_template.hwx sha256 40105d616b233d7cc629b5ab58f213d419ae00c2840d3d5771ce337b08cb1e24",
+    "scratch_derivation": "final page-aligned 0x3000 bytes of the anonymous writable prelink tail, immediately before __LINKINFO; no static references",
+    "write_exact_template": "write_exact6_template.hwx (subtype 7, retargeted to H18 subtype 10) sha256 8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
+    "write_sink_planes": [
+      91,
+      92
+    ],
+    "write_template": "write_max_template.hwx (subtype 7, retargeted to H18 subtype 10) sha256 e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
+    "zero_map_count": 1,
+    "zero_template": "zero_template.hwx (subtype 7, retargeted to H18 subtype 10) sha256 2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63"
+  },
+  "firmware": {
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/63c5826a-4cda-45d6-8e80-cd6035a3d6d2/iPhone18,4_27.2.1_24B156_Restore.ipsw"
+  },
+  "kernel_sha256": "d284712467acb0d3f1b1235121078fc523eddda8db8a508d6622f1a93c359270",
+  "machine": "iPhone18,4",
+  "notes": [
+    "Exact machine/build pair only: iPhone18,4 (iPhone Air, d23) on iOS 27.2.1 (24B156). Kernel addresses were derived from the decoded kernelcache.release.d23 fileset (decoded sha256 d284712467acb0d3f1b1235121078fc523eddda8db8a508d6622f1a93c359270).",
+    "HWX CPU subtype 10 has no separate validated carrier in this profile. The subtype-7 read_template and zero_template carriers are retargeted to subtype 10 by templateNamed:, and write_max_template / write_exact6_template are retargeted the same way; the subtype-10 zero_s10 compile was rejected by the pinned post-store zero check on this ANE.",
+    "Runtime validation was performed on a physical iPhone Air through Fluidity v3 (same Terminus krw.m core): KASLR disclosure passed, KRW_API INIT reported capabilities=0xfef, H18 exact/max/zero templates passed, KRW_API PROBE passed, and the acknowledged bulk session plus SpringBoard animation-speed apply completed.",
+    "This PR adds the KRW target profile and evidence record only; the Terminus demo RemoteCall target table is unchanged."
+  ],
+  "runtime_validated": true,
+  "runtime_validation": {
+    "date": "2026-12-27",
+    "device": "physical iPhone Air (iPhone18,4), iOS 27.2.1 (24B156), standalone signed app",
+    "kaslr": "KASLR PASS; slide 0x2db6c000; runtime kernel base 0xfffffe0034b78000",
+    "proof": "KRW_API INIT ready capabilities=0xfef; H18_EXACT_ONLY, H18_MAX_ONLY and H18_ZERO_ONLY passed; KRW_API PROBE PASS; acknowledged bulk session and SpringBoard animation-speed apply passed in Fluidity v3 (same Terminus krw.m core)"
+  },
+  "schema": 1,
+  "status": "community-submitted; author reports kernel R/W on a physical iPhone Air and SpringBoard animation changes via Fluidity (Terminus PR #38, Fluidity PR #4); RemoteCall target KRWDuoRemoteCallTarget24B156H18Air; not run with Cyanide",
+  "templates_validated": true
+}

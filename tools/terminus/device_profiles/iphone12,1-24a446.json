@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "status": "new exact 24A446 kernelcache; A13 H12 target profile; RemoteCall uses A13 24B156 allproc plus A14-reference-derived PID hash/thread fields; not run on hardware",
+  "machine": "iPhone12,1",
+  "build": "24A446",
+  "device": "iPhone 11",
+  "chip": "A13",
+  "hwx_cpu_subtype": 3,
+  "source": "iPhone12,1 27.0.1 24A446 IPSW kernelcache; target_profile.py for base addresses; A13 24B156 reference for allproc; rcfinder draft against the full A14 24A446 reference for PID hash and thread/IPC fields",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3fa8000",
+    "text_exec_base": "0xfffffff00a168000",
+    "host_vm_info64_control_base": "0xfffffff00ac900f0",
+    "host_vm_info64_data_base": "0xfffffff00ad1d650",
+    "bulk_read_control_base": "0xfffffff00ac901e0",
+    "bulk_read_data_base": "0xfffffff00ad1d8ec",
+    "bulk_read_ack_control_base": "0xfffffff00ac90118",
+    "bulk_read_ack_data_base": "0xfffffff00ad1d7f0",
+    "trace_ring_base": "0xfffffff00af72680",
+    "trace_ring_counter": "0xfffffff00af8a680",
+    "scratch_base": "0xfffffff00ad5d000"
+  },
+  "templates": [
+    "read_h12_template",
+    "write_max_template",
+    "zero_h12_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446A13 (allproc 0xfffffff00ad18140, PID hash 0xfffffff00ad56f88, A13 thread layout)",
+  "runtime_validated": false,
+  "kernel_sha256": "813be26ab6bd1d8de211904eca413a1a2ebf79989f90c33a48ff0f2fcff99036",
+  "firmware": {
+    "ipsw_sha256": "7db7aad7de690ce90bcbbea327047f425700bc4b023afe5f69d6e2c23c73e63e",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/0ff99efa-0099-463a-85d0-8d0c83b3a7a1/iPhone12,1_27.0.1_24A446_Restore.ipsw"
+  }
+}

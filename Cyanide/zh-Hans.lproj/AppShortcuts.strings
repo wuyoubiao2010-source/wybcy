@@ -1,0 +1,9 @@
+/* Siri phrases for the App Shortcuts in LocationServicesShortcut.swift. */
+"Toggle Location Services with ${applicationName}" = "用${applicationName}切换定位服务";
+"${applicationName} Location Services" = "${applicationName}定位服务";
+"Respring with ${applicationName}" = "用${applicationName}注销";
+"${applicationName} Respring" = "${applicationName}注销";
+"Reboot with ${applicationName}" = "用${applicationName}重启";
+"${applicationName} Reboot" = "${applicationName}重启";
+"Unlock CarPlay with ${applicationName}" = "用${applicationName}解锁 CarPlay";
+"${applicationName} CarPlay" = "${applicationName} CarPlay";

@@ -1,0 +1,59 @@
+{
+  "addresses": {
+    "bulk_read_ack_control_base": "0xfffffff00ace8118",
+    "bulk_read_ack_data_base": "0xfffffff00ad757f0",
+    "bulk_read_control_base": "0xfffffff00ace81e0",
+    "bulk_read_data_base": "0xfffffff00ad758ec",
+    "host_vm_info64_control_base": "0xfffffff00ace80f0",
+    "host_vm_info64_data_base": "0xfffffff00ad75650",
+    "host_vm_info64_size": "0x1a0",
+    "image_size": "0x3ee4000",
+    "static_kernel_base": "0xfffffff00700c000",
+    "text_exec_base": "0xfffffff00a1a8000",
+    "text_exec_probe_size": "0x100000",
+    "trace_ring_base": "0xfffffff00aeaebe0",
+    "trace_ring_counter": "0xfffffff00aec6be0"
+  },
+  "ane_interface": "com.apple.driver.AppleH11ANEInterface",
+  "build": "24B156",
+  "evidence": {
+    "graphics_data_base": "0xfffffff00aeaa1b8",
+    "graphics_data_size": "0x1ca48",
+    "h11_kext_text_exec_sha256": "51347c72fa1fef9f19240a1f87c7673426ea5de94a4741f409a2071ba825f925",
+    "host_stats_signature": "0xfffffff00a1f0d04",
+    "host_stats_variant": "umull",
+    "hwx_cpu_subtype": 6,
+    "kernel_bss_end": "0xfffffff00adb4f48",
+    "kernel_data_segment_end": "0xfffffff00adb8000",
+    "read_context_planes": [
+      251,
+      252
+    ],
+    "read_sink_planes": [
+      235,
+      236
+    ],
+    "scratch_base": "0xfffffff00adb5000",
+    "scratch_derivation": "final page-aligned 0x3000 bytes of the kernel __DATA linker padding; __bss ends 0xfffffff00adb4f48 and the writable segment ends 0xfffffff00adb8000; padding 0x30b8, scratch starts 0xb8 above __bss end",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28",
+    "write_sink_planes": [
+      91,
+      92
+    ]
+  },
+  "kernel_sha256": "de463e15934e22b9a5e516e2556496ff7a6f63da91120c894c8f0ec77b5f7c64",
+  "machine": "iPhone15,2",
+  "notes": [
+    "Kernel addresses come from tools/target_profile.py on the decoded 24B156 fileset kernelcache kernelcache.release.iphone15 from the iPhone15,2 27.2.1 (24B156) restore IPSW (IM4P sha256 9b74ebaddb03481e7fece8f5c005586e98714763c22113e95ed0f6f48ebe55f9; decoded fileset sha256 de463e15934e22b9a5e516e2556496ff7a6f63da91120c894c8f0ec77b5f7c64).",
+    "iPhone15,2 and iPhone15,3 share this exact kernelcache.release.iphone15 on 24B156; the decoded fileset sha256 equals the iPhone15,3 record, so the kernel addresses and AppleH11ANEInterface geometry are the same as the iPhone15,3 row. Every value here was still re-derived from the iPhone15,2 IPSW with both tools/target_profile.py and the OffsetFinder2 analysis (PR #6 branch), not copied between rows.",
+    "hwx_cpu_subtype 6: initializeANESoCConfig maps the DeviceTree ane-type 144 (0x90) to field +0x90 = 6 (arch string h15); subtype 6 has no native HWX carrier, so the generic subtype-7 carriers are retargeted to 6 (same plan as the iPhone15,3 row).",
+    "Bulk-read slots decoded from the host_statistics64 table at 0xfffffff00ace80c8 (flavor 3/count 4 -> slot 7 -> 0xfffffff00ad758ec; flavor 5/count 12 -> slot 2 -> 0xfffffff00ad757f0).",
+    "Status: offsets derived and cross-checked, not yet validated on an iPhone15,2. The iPhone15,3 on this same kernelcache and build validated the kread/write proof with these same values; an on-device run on iPhone15,2 is still pending."
+  ],
+  "runtime_validated": false,
+  "schema": 1,
+  "status": "community-submitted; offsets-verified, on-device validation pending (Terminus PR #37); not run with Cyanide. RemoteCall target added from the exact kernelcache; not hardware-tested.",
+  "templates_validated": false,
+  "remotecall": "KRWDuoRemoteCallTarget24B156A16Pro"
+}

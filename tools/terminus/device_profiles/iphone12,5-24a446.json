@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "status": "same exact 24A446 kernelcache as iPhone12,3; target profile and A13 RemoteCall shared; not run on hardware",
+  "machine": "iPhone12,5",
+  "build": "24A446",
+  "device": "iPhone 11 Pro Max",
+  "chip": "A13",
+  "hwx_cpu_subtype": 3,
+  "source": "Shared with iPhone12,3 / 24A446 (identical kernelcache sha256 f53668303fb7f5b000ea80df30cce4df361a2d32cf86f798aea037510c692551)",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3fb4000",
+    "text_exec_base": "0xfffffff00a174000",
+    "host_vm_info64_control_base": "0xfffffff00ac9c0f0",
+    "host_vm_info64_data_base": "0xfffffff00ad29650",
+    "bulk_read_control_base": "0xfffffff00ac9c1e0",
+    "bulk_read_data_base": "0xfffffff00ad298ec",
+    "bulk_read_ack_control_base": "0xfffffff00ac9c118",
+    "bulk_read_ack_data_base": "0xfffffff00ad297f0",
+    "trace_ring_base": "0xfffffff00af7ea00",
+    "trace_ring_counter": "0xfffffff00af96a00",
+    "scratch_base": "0xfffffff00ad69000"
+  },
+  "templates": [
+    "read_h12_template",
+    "write_max_template",
+    "zero_h12_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446A13Pro (shared with iPhone12,3)",
+  "runtime_validated": false,
+  "kernel_sha256": "f53668303fb7f5b000ea80df30cce4df361a2d32cf86f798aea037510c692551"
+}

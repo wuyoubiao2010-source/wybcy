@@ -1,0 +1,102 @@
+{
+  "addresses": {
+    "bulk_read_ack_control_base": "0xfffffe000b770150",
+    "bulk_read_ack_data_base": "0xfffffe000b8711d0",
+    "bulk_read_control_base": "0xfffffe000b770218",
+    "bulk_read_data_base": "0xfffffe000b8712cc",
+    "host_vm_info64_control_base": "0xfffffe000b770128",
+    "host_vm_info64_data_base": "0xfffffe000b871030",
+    "host_vm_info64_size": "0x1a0",
+    "image_size": "0x4a18000",
+    "scratch_base": "0xfffffe000ba21000",
+    "scratch_size": "0x3000",
+    "static_kernel_base": "0xfffffe000700c000",
+    "text_exec_base": "0xfffffe000aba4000",
+    "text_exec_probe_size": "0x100000",
+    "trace_ring_base": "0xfffffe000b9dd6f0",
+    "trace_ring_counter": "0xfffffe000b9f56f0"
+  },
+  "ane_interface": "com.apple.driver.AppleH16ANEInterface",
+  "build": "24A446",
+  "evidence": {
+    "ane_planar_assignment_array_offset": "0x2c",
+    "ane_planar_assignment_store": "0xfffffe0008c5f3c8",
+    "ane_planar_consumer": "0xfffffe0008c47f10",
+    "ane_planar_consumer_callsite": "0xfffffe0008c497c0",
+    "ane_planar_consumer_stack_frame_size": "0x250",
+    "ane_planar_context_planes": [
+      251,
+      252
+    ],
+    "ane_planar_helper": "0xfffffe0008c5f280",
+    "ane_planar_immediate_caller": "0xfffffe0008c5ddfc",
+    "ane_planar_immediate_stack_frame_size": "0x2b0",
+    "ane_planar_output_stack_offset": "0xd0",
+    "ane_planar_result_planes": [
+      237,
+      238
+    ],
+    "ane_read_context_register": "x19",
+    "ane_read_count_load": "0xfffffe0008c47088",
+    "ane_read_count_store": "0xfffffe0008c47090",
+    "ane_read_envelope_link_offset": "0x2718",
+    "ane_read_high_store": "0xfffffe0008c470e0",
+    "ane_read_low_store": "0xfffffe0008c470d8",
+    "ane_read_post_object_link_offset": "0x2710",
+    "ane_read_result_copy": "0xfffffe0008c470d0",
+    "ane_read_result_register": "x26",
+    "ane_zero_store": "0xfffffe0008c498f4 (bf0318f8: STUR XZR, [X29,#-0x80])",
+    "bulk_flavor_3_table_index": 7,
+    "bulk_flavor_5_table_index": 2,
+    "graphics_data_base": "0xfffffe000b9d8cc8",
+    "graphics_data_size": "0x1ca48",
+    "host_cache_counts": {
+      "bulk": 4,
+      "host_vm_info64": 104,
+      "read_ack": 12
+    },
+    "host_stats_signature": "0xfffffe000ac21ef4",
+    "host_stats_variant": "umull",
+    "hwx_cpu_subtype": 10,
+    "ida_database": "kernelcache_d23.raw.i64",
+    "scratch_derivation": "final page-aligned 0x3000 bytes of anonymous writable prelink tail immediately before __LINKINFO at 0xfffffe000ba24000",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28",
+    "write_max_saved_register": "x24",
+    "write_max_saved_register_offset": "0x270",
+    "write_max_sink_planes": [
+      93,
+      94
+    ],
+    "write_max_umax_store": "0xfffffe0008c499ac (080300f9: STR X8, [X24])",
+    "zero_redirect_planes": [
+      103,
+      104
+    ],
+    "zero_sink_planes": [
+      105,
+      106
+    ]
+  },
+  "firmware": {
+    "ipsw_sha256": "31bb0febff538c8f5c7695216bc2e4f3f55c66c489b8835d035428000fe55693",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/91255a6b-fab1-4e33-a38a-6de41a2bb61c/iPhone18,4_27.0.1_24A446_Restore.ipsw"
+  },
+  "kernel_sha256": "45a04444d76557d9c6ec7beb862d16d3cc72b98ddf48f856d58eaca05715232f",
+  "machine": "iPhone18,4",
+  "notes": [
+    "From Terminus PR #48 by @dai-1228. The PR gives the zero store as 0xfffffe0008c498ec; in Apple's kernelcache it is at 0xfffffe0008c498f4. No profile value depends on it.",
+    "Checked in Cyanide on Apple's exact kernelcache: Terminus target_profile.py gives the same kernel addresses. All 2354422 kernel __TEXT_EXEC instructions match iPhone18,2 / 24A446 except ADRP page addresses, and the ANE driver code matches apart from addresses.",
+    "RemoteCall target KRWDuoRemoteCallTarget24A446H18Air: allproc 0xfffffe000b7f8840 and platform_task_policy 0xfffffe0007ea5600 confirmed in the kernelcache; pid_hash_descriptor 0xfffffe000b8af618 agrees between Cheese333334/terminus-iphone-air and Ping-2o/ios-offsets-db."
+  ],
+  "runtime_validated": true,
+  "runtime_validation": {
+    "capabilities": "0xbff",
+    "date": "2026-12-27",
+    "kaslr": "slide 0x31318000, base 0xfffffe0038324000",
+    "proof": "KRW PROOF PASS total_ms=128203"
+  },
+  "schema": 1,
+  "status": "community-submitted; KRW proof reported on a physical iPhone Air by the author (Terminus PR #48); SpringBoard demo reported by Cheese333334/terminus-iphone-air; not run with Cyanide",
+  "templates_validated": true
+}

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "status": "same A14 kernelcache as iPhone13,2/13,3 / 24A446; target profile and PID-hash-only RemoteCall shared; ANE plan from target.m (subtype 4); testers ran tweaks with Cyanide Beta 7 (issues #88, #228)",
+  "machine": "iPhone13,4",
+  "build": "24A446",
+  "device": "iPhone 12 Pro Max",
+  "chip": "A14",
+  "hwx_cpu_subtype": 4,
+  "hwx_carrier_family": "H18",
+  "source": "iPhone13,4 27.0.1 24A446 IPSW kernelcache sha256 76e0da7892f11a1ff7265cf217306c1211434682a2f398f6bfd7a042d7611fd4, identical to iPhone13,2/13,3",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3eb4000",
+    "text_exec_base": "0xfffffff00a158000",
+    "host_vm_info64_control_base": "0xfffffff00acac0f0",
+    "host_vm_info64_data_base": "0xfffffff00ad39650",
+    "bulk_read_control_base": "0xfffffff00acac1e0",
+    "bulk_read_data_base": "0xfffffff00ad398ec",
+    "bulk_read_ack_control_base": "0xfffffff00acac118",
+    "bulk_read_ack_data_base": "0xfffffff00ad397f0",
+    "trace_ring_base": "0xfffffff00ae806f0",
+    "trace_ring_counter": "0xfffffff00ae986f0",
+    "scratch_base": "0xfffffff00ae956f0"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446H13Phone13_3 (same kernelcache as iPhone13,2/13,3)",
+  "runtime_validated": true,
+  "kernel_sha256": "76e0da7892f11a1ff7265cf217306c1211434682a2f398f6bfd7a042d7611fd4",
+  "firmware": {
+    "ipsw_sha256": "b5da648b0c21aa9f8329db7dd56858fb3f65ea39e6f398fc898db1dcf470b576",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/969bb521-9314-4059-aa2f-a010d2ed8a44/iPhone13,4_27.0.1_24A446_Restore.ipsw"
+  },
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "redirect",
+    "plan_supported": true,
+    "unsupported_reasons": []
+  }
+}

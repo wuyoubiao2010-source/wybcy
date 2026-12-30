@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "Exact iPhone19,4 / 24A94232 kernelcache; factory-preinstalled iPhone Duo 27.1",
+  "machine": "iPhone19,4",
+  "build": "24A94232",
+  "device": "iPhone Duo",
+  "chip": "A20 Pro",
+  "kernel_sha256": "cfd0dad7e4063eafba5aabfc29c8b7cc8d91120fd1127b37511f64b9fc1aff60",
+  "hwx_cpu_subtype": 11,
+  "runtime_validated": false,
+  "status": "iPhone Duo factory-preinstalled 27.1 target; shares the 24A94425 kernel. No public firmware: Cyanide loads the 24A94425 kernelcache, so kernel_sha256 is that file's. Admitted by the allowlist, not confirmed with Cyanide",
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "redirect",
+    "plan_supported": true,
+    "unsupported_reasons": []
+  }
+}

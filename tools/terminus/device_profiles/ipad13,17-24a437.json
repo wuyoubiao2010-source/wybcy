@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "Cyanide iPad Air 5 M1 port; exact 24A437 kernelcache compared with 24A446",
+  "machine": "iPad13,17",
+  "build": "24A437",
+  "device": "iPad Air 5",
+  "chip": "M1",
+  "kernel_sha256": "bf2d964f127542b77de389b97291344b4a43f0388516149ca3669a400e63da26",
+  "hwx_cpu_subtype": 4,
+  "runtime_validated": true,
+  "status": "exact 24A437 kernel and AppleH11ANEInterface are byte-identical to 24A446; uses the 24A446 M1 target. Kernel access and Disable App Library confirmed by a tester with test build 2 (issue #122)",
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "redirect",
+    "plan_supported": true,
+    "unsupported_reasons": []
+  }
+}

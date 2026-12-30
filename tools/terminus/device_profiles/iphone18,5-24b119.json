@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "status": "new exact target profile; new RemoteCall target derived from the same forked kernelcache; not run on hardware",
+  "machine": "iPhone18,5",
+  "build": "24B119",
+  "device": "iPhone 17e",
+  "chip": "A19",
+  "hwx_cpu_subtype": 10,
+  "source": "iPhone18,5 27.2 24B119 IPSW kernelcache sha256 923f97b6aabd172d2a7b59bb98d245a5576f9e6216cb7b2880e5b9a66ef1c9a4; target_profile.py for base addresses; carrier/template geometry follows the selected same-family reference row",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x4b4c000",
+    "text_exec_base": "0xfffffe000acc4000",
+    "host_vm_info64_control_base": "0xfffffe000b8a4128",
+    "host_vm_info64_data_base": "0xfffffe000b9a5030",
+    "bulk_read_control_base": "0xfffffe000b8a4218",
+    "bulk_read_data_base": "0xfffffe000b9a52cc",
+    "bulk_read_ack_control_base": "0xfffffe000b8a4150",
+    "bulk_read_ack_data_base": "0xfffffe000b9a51d0",
+    "trace_ring_base": "0xfffffe000bb13280",
+    "trace_ring_counter": "0xfffffe000bb2b280",
+    "scratch_base": "0xfffffe000bb28280"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24B119A19_5",
+  "runtime_validated": false,
+  "kernel_sha256": "923f97b6aabd172d2a7b59bb98d245a5576f9e6216cb7b2880e5b9a66ef1c9a4",
+  "firmware": {
+    "ipsw_sha256": "bdcd59a3d29cb4f1d1947cd9c96717493b7d8843a142761aed7d641ec60e7ada",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/8864e09a-978e-418a-8924-1ebd914df39b/iPhone18,5_27.2_24B119_Restore.ipsw",
+    "version": "27.2"
+  },
+  "evidence": {
+    "graphics_data_base": "0xfffffe000bb0e858",
+    "graphics_data_size": "0x1ca48",
+    "host_stats_signature": "0xfffffe000ad43308",
+    "host_stats_variant": "umull",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28"
+  }
+}

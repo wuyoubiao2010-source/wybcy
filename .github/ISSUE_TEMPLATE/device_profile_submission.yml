@@ -1,0 +1,74 @@
+name: Device profile submission
+description: You derived Terminus offsets for a device/build and want them in Cyanide.
+title: "[Profile] <machine> <build>"
+labels:
+  - device-profile
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Before posting text or attachments, remove
+        personal details, device serial numbers, account IDs and access tokens.
+        If you're unsure about a file, leave it out.
+
+        Thanks! Please read
+        [CONTRIBUTING-offsets.md](https://github.com/kolbicz/Cyanide-terminus/blob/main/CONTRIBUTING-offsets.md)
+        first. A pull request is preferred; this form is for people who would
+        rather send the files here.
+
+        Profiles are merged as **unverified** until a device owner has
+        run them.
+
+  - type: input
+    id: target
+    attributes:
+      label: Device and build
+      placeholder: "iPhone19,2 / iOS 27.0.1 (24A446)"
+    validations:
+      required: true
+
+  - type: input
+    id: kernel_sha
+    attributes:
+      label: Kernelcache SHA-256
+      description: SHA-256 of the decompressed kernelcache you worked from, and the IPSW it came from.
+      placeholder: "349c4692... from iPhone19,2_27.0.1_24A446_Restore.ipsw"
+    validations:
+      required: true
+
+  - type: textarea
+    id: profile_json
+    attributes:
+      label: Profile JSON
+      description: In the format of tools/terminus/device_profiles/iphone18,2-24a446.json. Fill `evidence` with how each address was found.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: remotecall
+    attributes:
+      label: RemoteCall offsets
+      description: >-
+        Optional, but without them tweaks cannot apply (kernel read/write only).
+        The fields of KRWDuoRemoteCallOffsets: allproc, pid_hash_descriptor,
+        proc_* , task_* and thread_* offsets, with how each was found.
+      render: text
+
+  - type: dropdown
+    id: tested
+    attributes:
+      label: Has it run on a real device?
+      options:
+        - "No, derived offline only"
+        - "Yes, kernel read/write came up"
+        - "Yes, tweaks applied"
+    validations:
+      required: true
+
+  - type: textarea
+    id: probe
+    attributes:
+      label: Log
+      description: Optional. Share only the relevant excerpt after removing private details.
+      render: text

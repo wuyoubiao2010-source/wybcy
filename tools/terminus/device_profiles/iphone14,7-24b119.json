@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "status": "new RemoteCall target; exact 24B119 kernelcache; target profile from target_profile.py; not run on hardware",
+  "machine": "iPhone14,7",
+  "build": "24B119",
+  "device": "iPhone 14",
+  "chip": "A15",
+  "hwx_cpu_subtype": 5,
+  "source": "iPhone14,7 27.2 24B119 IPSW kernelcache sha256 c81fb9d291cb4e0d8cca512724079da21bc3d6460d37d6f3a4831116af8b410a; target_profile.py for base addresses; carrier/template geometry follows the existing same-build A15 reference row; rcfinder draft from the matching A15 24A446 target",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3f60000",
+    "text_exec_base": "0xfffffff00a1cc000",
+    "host_vm_info64_control_base": "0xfffffff00ad0c0f0",
+    "host_vm_info64_data_base": "0xfffffff00ad9a650",
+    "bulk_read_control_base": "0xfffffff00ad0c1e0",
+    "bulk_read_data_base": "0xfffffff00ad9a8ec",
+    "bulk_read_ack_control_base": "0xfffffff00ad0c118",
+    "bulk_read_ack_data_base": "0xfffffff00ad9a7f0",
+    "trace_ring_base": "0xfffffff00af2c9d0",
+    "trace_ring_counter": "0xfffffff00af449d0",
+    "scratch_base": "0xfffffff00af419d0"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24B119A15_7 (PID hash 0xfffffff00add42d8, A15 thread/IPC, task_shared_region_slide candidate 0x648, allproc/platform policy 0)",
+  "runtime_validated": false,
+  "kernel_sha256": "c81fb9d291cb4e0d8cca512724079da21bc3d6460d37d6f3a4831116af8b410a",
+  "firmware": {
+    "ipsw_sha256": "55b538ccf647ba5322549a8cb2fd262f34db52621892d775a07391814e50da62",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/9e4d9a90-76a7-4d2f-b8ff-f762f4d056d8/iPhone14,7_27.2_24B119_Restore.ipsw",
+    "version": "27.2"
+  },
+  "evidence": {
+    "graphics_data_base": "0xfffffff00af27fa8",
+    "graphics_data_size": "0x1ca48",
+    "host_stats_signature": "0xfffffff00a214d24",
+    "host_stats_variant": "umull",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28",
+    "scratch_kind": "trace-ring-tail"
+  }
+}

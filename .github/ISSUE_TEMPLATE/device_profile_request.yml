@@ -1,0 +1,52 @@
+name: Device profile request
+description: Your iPhone or iPad on iOS 27 says "Not supported yet". Ask for it to be added.
+title: "[Device] "
+labels:
+  - device-profile
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Before posting text or attachments, remove
+        personal details, device serial numbers, account IDs and access tokens.
+        If you're unsure about a file, leave it out.
+
+        On iOS 27, Cyanide only runs on exact device and build pairs whose
+        kernel offsets have been ported. Offsets are worked out from Apple's
+        published kernelcache, so we need to know exactly which one your
+        device runs.
+
+        **How to get the info:** open Cyanide, tap **Share Device Info** on the
+        "Not Supported" screen, and paste the result below.
+
+        Filing a request does not mean support is coming soon. It helps us see
+        which devices people have, and gives contributors what they need.
+        See [CONTRIBUTING-offsets.md](https://github.com/kolbicz/Cyanide-terminus/blob/main/CONTRIBUTING-offsets.md).
+
+  - type: textarea
+    id: device_info
+    attributes:
+      label: Device info from Cyanide
+      description: Paste the whole "Cyanide device info" block.
+      render: text
+      placeholder: |
+        ===== Cyanide device info =====
+        hw.machine        : iPhone19,2
+        ios               : 27.0.1 (24A446)
+        kern.version      : Darwin Kernel Version 27.0.0: ...
+        ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tester
+    attributes:
+      label: Will you test an unverified build on this device?
+      description: >-
+        A wrong offset usually panics the kernel and reboots the phone. That
+        does not damage it, but you may lose unsaved work.
+      options:
+        - "Yes, I can test and send logs"
+        - "No, just registering interest"
+    validations:
+      required: true

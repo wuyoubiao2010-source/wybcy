@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "status": "community-submitted; author reports kernel R/W and SpringBoard RemoteCall on a physical iPhone 17 (Terminus PR #34); not run with Cyanide. Uses KRWDuoRemoteCallTarget24B156H18_3; this row has not been hardware-tested in Cyanide.",
+  "machine": "iPhone18,3",
+  "build": "24B156",
+  "kernel_sha256": "020d4abc0ec98649efa8bf8a1e6ee3226f6bc5292cd0602aadb377d92cd86e8f",
+  "ane_interface": "com.apple.driver.AppleH16ANEInterface",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x4a88000",
+    "text_exec_base": "0xfffffe000ac08000",
+    "text_exec_probe_size": "0x100000",
+    "trace_ring_base": "0xfffffe000ba4ddf0",
+    "trace_ring_counter": "0xfffffe000ba65df0",
+    "scratch_base": "0xfffffe000ba91000",
+    "scratch_size": "0x3000",
+    "host_vm_info64_control_base": "0xfffffe000b7e0128",
+    "host_vm_info64_data_base": "0xfffffe000b8e1030",
+    "host_vm_info64_size": "0x1a0",
+    "bulk_read_control_base": "0xfffffe000b7e0218",
+    "bulk_read_data_base": "0xfffffe000b8e12cc",
+    "bulk_read_ack_control_base": "0xfffffe000b7e0150",
+    "bulk_read_ack_data_base": "0xfffffe000b8e11d0"
+  },
+  "evidence": {
+    "kernel_uuid": "36036AF2-C2EE-37C5-9ADB-E0EB80635D28",
+    "host_stats_signature": "0xfffffe000ac87308",
+    "host_stats_variant": "umull",
+    "hwx_cpu_subtype": 10,
+    "read_sink_planes": [
+      235,
+      236
+    ],
+    "write_sink_planes": [
+      91,
+      92
+    ],
+    "scratch_derivation": "prelink-tail: final 0x3000 bytes of the outer BootKC writable segment",
+    "remote_call_offsets": "Cyanide/terminus/sources/krw/offsets_24a94425.h (KRWDuoRemoteCallTarget24B156H18_3)",
+    "task_shared_region_slide_offset": "0x640"
+  },
+  "runtime_validated": false,
+  "templates_validated": true,
+  "runtime_validation": {
+    "date": "2026-12-26",
+    "capabilities": "0xfef",
+    "kaslr": "KASLR PASS slide=0x3cd28000",
+    "standard_proof": "KREAD PASS; KWRITE PASS size=0xd unaligned=1 cross_qword=1 neighbors=preserved restore=exact",
+    "bulk_probe": "KBULK END windows=52 pointer_restored=1 ack_restored=1 controls_rearmed=1",
+    "bulk_cleanup": "pointer_restored=1 ack_restored=1 controls_rearmed=1",
+    "remote_call_getpid": "RC DUO RESULT function=getpid value=37 expected=37",
+    "remote_call_overlay": "RC DUO CALL overlay=PASS",
+    "remote_call_cleanup": "state, fields and task guard restored; boot-scoped exception handler retained; full reboot before another RemoteCall attempt"
+  },
+  "remotecall": "KRWDuoRemoteCallTarget24B156H18_3"
+}

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "status": "same kernelcache, profile and RemoteCall offsets as iPhone19,2 / 24A446; not run on this phone",
+  "machine": "iPhone19,7",
+  "build": "24A446",
+  "device": "iPhone 18 Pro Max (non-US)",
+  "chip": "A20",
+  "hwx_cpu_subtype": 11,
+  "source": "iPhone19,2 / 24A446 row; the iPhone19,7 27.0.1 IPSW kernelcache sha256 matches dec73956a9a443c5bb2e4aa7d6310c4133720e7333a8c42280f8fd79f54b3e13",
+  "addresses": {
+    "static_kernel_base": "0xfffffe000700c000",
+    "image_size": "0x49e0000",
+    "text_exec_base": "0xfffffe000ab7c000",
+    "host_vm_info64_control_base": "0xfffffe000b740128",
+    "host_vm_info64_data_base": "0xfffffe000b841030",
+    "bulk_read_control_base": "0xfffffe000b740218",
+    "bulk_read_data_base": "0xfffffe000b8412cc",
+    "bulk_read_ack_control_base": "0xfffffe000b740150",
+    "bulk_read_ack_data_base": "0xfffffe000b8411d0",
+    "trace_ring_base": "0xfffffe000b9a5c68",
+    "trace_ring_counter": "0xfffffe000b9bdc68",
+    "scratch_base": "0xfffffe000b9e9000"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_h18_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24A446 (shared with iPhone19,2)",
+  "runtime_validated": false,
+  "kernel_sha256": "dec73956a9a443c5bb2e4aa7d6310c4133720e7333a8c42280f8fd79f54b3e13"
+}

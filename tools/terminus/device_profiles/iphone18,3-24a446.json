@@ -1,0 +1,61 @@
+{
+  "addresses": {
+    "bulk_read_ack_control_base": "0xfffffe000b714150",
+    "bulk_read_ack_data_base": "0xfffffe000b8151d0",
+    "bulk_read_control_base": "0xfffffe000b714218",
+    "bulk_read_data_base": "0xfffffe000b8152cc",
+    "host_vm_info64_control_base": "0xfffffe000b714128",
+    "host_vm_info64_data_base": "0xfffffe000b815030",
+    "host_vm_info64_size": "0x1a0",
+    "image_size": "0x49b8000",
+    "scratch_base": "0xfffffe000b995ee0",
+    "scratch_size": "0x3000",
+    "static_kernel_base": "0xfffffe000700c000",
+    "text_exec_base": "0xfffffe000ab44000",
+    "text_exec_probe_size": "0x100000",
+    "trace_ring_base": "0xfffffe000b980ee0",
+    "trace_ring_counter": "0xfffffe000b998ee0"
+  },
+  "ane_interface": "com.apple.driver.AppleH16ANEInterface",
+  "build": "24A446",
+  "evidence": {
+    "derived_with": "FilzaJailed27 terminus/kpf on the exact 24A446 kernelcache",
+    "graphics_data_base": "0xfffffe000b97c4b8",
+    "graphics_data_size": "0x1ca48",
+    "host_stats_signature": "0xfffffe000abc1ef4",
+    "host_stats_variant": "umull",
+    "hwx_carrier_family": "H18",
+    "hwx_cpu_subtype": 10,
+    "kernel_uuid": "A5A62616-FA9C-337E-9C97-41BB2D427C63",
+    "read_post_object_link_offset": "0x2710",
+    "read_sink_high_plane": 238,
+    "read_sink_low_plane": 237,
+    "scratch_kind": "trace-ring-tail",
+    "trace_counter_offset": "0x1ca28",
+    "trace_ring_offset": "0x4a28",
+    "write_high_plane": 94,
+    "write_low_plane": 93,
+    "zero_map_count": 2,
+    "kernel_match": "SHA-256 of Apple's iPhone18,3 24A446 kernelcache checked here; identical to iPhone18,2"
+  },
+  "firmware": {
+    "ipsw_sha256": "de6125885921f609bb2e80f85576e03fa5a400ba55d02b8ddaec88a53270316a",
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/052dd27b-a831-4746-b00a-2e6a7f5a5586/iPhone18,3_27.0.1_24A446_Restore.ipsw"
+  },
+  "kernel_sha256": "349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3",
+  "machine": "iPhone18,3",
+  "runtime_validated": false,
+  "runtime_validation": {
+    "capabilities": "0xbff",
+    "date": "2026-12-26",
+    "evidence_log": "Terminus-work/run-console2.log",
+    "init_elapsed_ms": 44592,
+    "kaslr_slide": "0x386f0000",
+    "proof": "KRW_API PROBE PASS",
+    "proof_total_ms": 126232,
+    "reported_by": "PR #16 (@Blue7366)"
+  },
+  "schema": 1,
+  "status": "community-submitted; author reports a passing KRW probe on the phone (PR #16); not run here",
+  "templates_validated": true
+}
