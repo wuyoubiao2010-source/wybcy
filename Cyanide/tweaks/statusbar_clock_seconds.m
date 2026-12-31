@@ -77,7 +77,7 @@ static bool scs_read_nsstring_text(uint64_t str, char *out, size_t outLen)
     if (!scs_spend() || !r_is_objc_ptr(str)) return false;
     uint64_t buf = r_dlsym_call(R_TIMEOUT, "malloc", outLen, 0, 0, 0, 0, 0, 0, 0);
     if (!buf) return false;
-    r_dlsym_call(R_TIMEOUT, "memset", buf, 0, outLen, 0, 0, 0, 0, 0, 0);
+    r_dlsym_call(R_TIMEOUT, "memset", buf, 0, outLen, 0, 0, 0, 0, 0);
     bool copied = false;
     if (r_responds(str, "getCString:maxLength:encoding:")) {
         uint64_t ok = r_msg2(str, "getCString:maxLength:encoding:",
@@ -130,20 +130,18 @@ static bool scs_class_name(uint64_t obj, char *out, size_t outLen)
     return ok && out[0] != '\0';
 }
 
-// Read an NSString, truncating it on the SpringBoard side when it is longer
-// than the local buffer (getCString:maxLength: returns NO for overlong text).
+// Read an NSString, truncating it locally when it is longer than the buffer
+// (getCString:maxLength: returns NO for overlong text, while UTF8String +
+// a bounded remote read simply stops at outLen-1).
 static bool scs_read_nsstring_truncated(uint64_t str, char *out, size_t outLen)
 {
     out[0] = '\0';
     if (!r_is_objc_ptr(str) || outLen < 2) return false;
-    uint64_t len = r_msg2_main(str, "length", 0, 0, 0, 0);
-    if (len >= outLen) {
-        if (!scs_spend()) return false;
-        uint64_t sub = r_msg2_main_retained(str, "substringToIndex:", outLen - 1, 0, 0, 0);
-        if (!r_is_objc_ptr(sub)) return false;
-        bool ok = r_read_nsstring(sub, out, outLen);
-        r_release(sub);
-        return ok;
+    if (!scs_spend()) return false;
+    uint64_t cstr = r_msg2_main(str, "UTF8String", 0, 0, 0, 0);
+    if (cstr && remote_read_string(cstr, out, outLen)) {
+        out[outLen - 1] = '\0';
+        return out[0] != '\0';
     }
     return r_read_nsstring(str, out, outLen);
 }
