@@ -1,17 +1,24 @@
 //
 //  statusbar_clock_seconds.m
-//  Directly updates SpringBoard's system status-bar clock label to include
-//  seconds. No extra overlay window, no dylib injection, no file writes.
+//  Directly updates SpringBoard's system status-bar clock to include seconds.
+//  No extra overlay window, no dylib injection, no file writes.
 //
 //  iOS 26/27 status bar hierarchy (SystemStatusUI):
-//    SBSystemApertureWindow / SBStatusBarWindow
+//    SBStatusBarWindow / SBSystemApertureWindow
 //      -> STUIStatusBar_Wrapper -> STUIStatusBar
 //      -> STUIStatusBarForegroundView -> STUIStatusBarStringView (clock)
+//
+//  iOS 27 renders the clock from STStatusBarData entries, whose text lives in
+//  -stringValue (setStringValue:) rather than a plain UILabel -text. Writing
+//  only -text updates the cached string but not the rendered glyphs, so every
+//  candidate gets both -setStringValue: and -setText:. All windows are scanned
+//  because iOS 27 keeps a rendered copy in SBStatusBarWindow and a portal copy
+//  in SBSystemApertureWindow; whichever one is on screen must be updated.
 //
 //  SAFETY: every lookup has a hard RPC budget and runs at most once per
 //  SpringBoard session. A failed lookup never retries and never blocks the
 //  main thread again — NiceBar Lite falls back to its normal overlay mode.
-//  We only call -setText:, never -setFrame: / -sizeToFit, so we cannot
+//  We only set text/stringValue, never -setFrame: / -sizeToFit, so we cannot
 //  disturb SpringBoard's status-bar layout.
 //
 
@@ -27,21 +34,31 @@
 // Hard cap on remote calls per lookup. Keeps a worst-case lookup well under
 // a couple of seconds so SpringBoard's main thread can never be starved.
 // The lookup runs once per session; the per-second update only spends a
-// tiny fixed budget on -setText:.
+// tiny fixed budget on setting the cached candidates.
 enum {
     kSCSLookupBudget = 900,
     kSCSMaxDepth = 9,
     kSCSMaxChildrenPerView = 48,
     kSCSMaxWindows = 24,
+    kSCSMaxCandidates = 12,
     kSCSDescBufSize = 16384,
 };
 
-static uint64_t gSCSClockLabel = 0;
+typedef struct {
+    uint64_t ptr;
+    int winIdx;
+    char winCls[64];
+    char cls[96];
+    char orig[64];
+    bool hasStringValue;
+} SCSCandidate;
+
+static SCSCandidate gSCSCandidates[kSCSMaxCandidates];
+static int gSCSCandidateCount = 0;
 static bool gSCS12Hour = false;
 static bool gSCSAmPmSuffix = true;   // "3:28 PM" vs "下午3:28"
 static bool gSCSAmPmSpace = true;
 static char gSCSAmPmText[8] = "PM";
-static char gSCSOriginalText[64] = "";
 static bool gSCSLookupFailed = false;
 static bool gSCSActive = false;
 static int gSCSBudget = kSCSLookupBudget;
@@ -173,13 +190,6 @@ static void scs_release_remote_obj(uint64_t obj)
     }
 }
 
-static bool scs_set_text(uint64_t label, uint64_t textObj)
-{
-    if (!scs_spend() || !r_is_objc_ptr(label) || !r_is_objc_ptr(textObj)) return false;
-    r_msg2_main(label, "setText:", textObj, 0, 0, 0);
-    return r_last_main_ok();
-}
-
 static bool scs_class_is_clock_candidate(const char *cls)
 {
     if (!cls || !cls[0]) return false;
@@ -191,17 +201,48 @@ static bool scs_class_is_clock_candidate(const char *cls)
     return false;
 }
 
+static bool scs_candidate_exists(uint64_t ptr)
+{
+    for (int i = 0; i < gSCSCandidateCount; i++) {
+        if (gSCSCandidates[i].ptr == ptr) return true;
+    }
+    return false;
+}
+
+static void scs_collect_candidate(uint64_t ptr, int winIdx, const char *winCls,
+                                  const char *cls, const char *text)
+{
+    if (!r_is_objc_ptr(ptr) || gSCSCandidateCount >= kSCSMaxCandidates) return;
+    if (scs_candidate_exists(ptr)) return;
+    SCSCandidate *c = &gSCSCandidates[gSCSCandidateCount];
+    memset(c, 0, sizeof(*c));
+    c->ptr = ptr;
+    c->winIdx = winIdx;
+    snprintf(c->winCls, sizeof(c->winCls), "%s", winCls ? winCls : "?");
+    snprintf(c->cls, sizeof(c->cls), "%s", cls ? cls : "?");
+    snprintf(c->orig, sizeof(c->orig), "%s", text ? text : "");
+    c->hasStringValue = (gSCSBudget > 2 && r_responds_main(ptr, "setStringValue:")) ? true : false;
+    printf("[CLOCKSEC][DIAG] candidate[%d] win[%d]/%s cls='%s' text='%s' setStringValue=%d\n",
+           gSCSCandidateCount, winIdx, c->winCls, c->cls, c->orig,
+           c->hasStringValue ? 1 : 0);
+    gSCSCandidateCount++;
+}
+
 // Parse UIKit's -recursiveDescription output. It prints every view as
 // "<ClassName: 0xADDR; frame = ...>", and those addresses are SpringBoard
-// pointers we can message directly. This finds the clock in one RPC per
-// window instead of walking hundreds of views.
-static uint64_t scs_scan_description(const char *desc, char *textOut, size_t textLen)
+// pointers we can message directly. Collect every clock-like candidate instead
+// of stopping at the first one: iOS 27 can host several copies of the clock
+// across SBStatusBarWindow and SBSystemApertureWindow.
+static void scs_collect_from_description(const char *desc, int winIdx,
+                                         const char *winCls)
 {
-    textOut[0] = '\0';
-    if (!desc) return 0;
+    if (!desc) return;
     const char *p = desc;
-    int candidates = 0;
-    while ((p = strchr(p, '<')) != NULL && candidates < 40 && gSCSBudget > 30) {
+    int checked = 0;
+    while ((p = strchr(p, '<')) != NULL &&
+           checked < 80 &&
+           gSCSCandidateCount < kSCSMaxCandidates &&
+           gSCSBudget > 40) {
         const char *gt = strchr(p, '>');
         if (!gt) break;
         const char *colon = memchr(p, ':', (size_t)(gt - p));
@@ -213,14 +254,13 @@ static uint64_t scs_scan_description(const char *desc, char *textOut, size_t tex
                 memcpy(cls, p + 1, clen);
                 cls[clen] = '\0';
                 if (scs_class_is_clock_candidate(cls)) {
-                    candidates++;
+                    checked++;
                     uint64_t ptr = strtoull(colon + 2, NULL, 16);
-                    if (ptr && r_is_objc_ptr(ptr)) {
+                    if (ptr && r_is_objc_ptr(ptr) && !scs_candidate_exists(ptr)) {
                         char txt[64] = {0};
                         if (scs_read_label_text(ptr, txt, sizeof(txt)) &&
                             scs_looks_like_clock(txt, true)) {
-                            snprintf(textOut, textLen, "%s", txt);
-                            return ptr;
+                            scs_collect_candidate(ptr, winIdx, winCls, cls, txt);
                         }
                     }
                 }
@@ -228,24 +268,20 @@ static uint64_t scs_scan_description(const char *desc, char *textOut, size_t tex
         }
         p = gt + 1;
     }
-    return 0;
 }
 
-static uint64_t scs_scan_window_description(uint64_t win, char *textOut, size_t textLen)
+static void scs_collect_from_window(uint64_t win, int idx, const char *cls)
 {
-    textOut[0] = '\0';
-    if (!scs_spend() || !r_is_objc_ptr(win)) return 0;
-    if (!r_responds_main(win, "recursiveDescription")) return 0;
+    if (!r_is_objc_ptr(win) || !scs_spend()) return;
+    if (!r_responds_main(win, "recursiveDescription")) return;
     uint64_t desc = r_msg2_main_retained(win, "recursiveDescription");
-    if (!r_is_objc_ptr(desc)) return 0;
+    if (!r_is_objc_ptr(desc)) return;
     char *buf = (char *)malloc(kSCSDescBufSize);
-    if (!buf) { r_release(desc); return 0; }
+    if (!buf) { r_release(desc); return; }
     bool ok = scs_read_nsstring_truncated(desc, buf, kSCSDescBufSize);
     r_release(desc);
-    uint64_t hit = 0;
-    if (ok) hit = scs_scan_description(buf, textOut, textLen);
+    if (ok) scs_collect_from_description(buf, idx, cls);
     free(buf);
-    return hit;
 }
 
 static void scs_log_desc_highlights(uint64_t win, const char *cls, int idx)
@@ -326,9 +362,10 @@ static uint64_t scs_walk_for_clock(uint64_t view, int depth, char *textOut, size
     return 0;
 }
 
-// iOS 27 (iPhone15,3 / 27.0.1) has no SBStatusBarWindow: the live status bar
-// and Dynamic Island are hosted by SBSystemApertureWindow, while
-// SBStatusBarReusePoolWindow is an inactive view pool.
+// iOS 27 (iPhone15,3 / 27.0.1) may host the live status bar and Dynamic Island
+// in SBSystemApertureWindow, while SBStatusBarWindow holds a rendered copy and
+// SBStatusBarReusePoolWindow is an inactive view pool. Prefer the live windows
+// first but still scan every window so all copies get updated.
 static int scs_window_priority(const char *cls)
 {
     if (strstr(cls, "SBSystemApertureWindow")) return 3;
@@ -339,18 +376,18 @@ static int scs_window_priority(const char *cls)
     return 0;
 }
 
-static uint64_t scs_find_clock_label(char *textOut, size_t textLen)
+static bool scs_find_clock_candidates(void)
 {
-    textOut[0] = '\0';
-    if (gSCSBudget < 40) return 0;
+    gSCSCandidateCount = 0;
+    if (gSCSBudget < 40) return false;
     uint64_t appCls = r_class("UIApplication");
-    if (!r_is_objc_ptr(appCls) || !scs_spend()) return 0;
+    if (!r_is_objc_ptr(appCls) || !scs_spend()) return false;
     uint64_t app = r_msg2_main(appCls, "sharedApplication", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(app)) return 0;
+    if (!r_is_objc_ptr(app)) return false;
 
     uint64_t windows = r_msg2_main_retained(app, "windows");
-    if (!r_is_objc_ptr(windows)) return 0;
-    if (!scs_spend()) { r_release(windows); return 0; }
+    if (!r_is_objc_ptr(windows)) return false;
+    if (!scs_spend()) { r_release(windows); return false; }
     uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
     if (count > kSCSMaxWindows) count = kSCSMaxWindows;
     printf("[CLOCKSEC][DIAG] windows=%llu\n", (unsigned long long)count);
@@ -376,39 +413,38 @@ static uint64_t scs_find_clock_label(char *textOut, size_t textLen)
     // Pass 1: parse -recursiveDescription (1 RPC per window). It exposes the
     // exact remote pointer of every view, so no deep traversal is needed.
     for (int level = 3; level >= 0; level--) {
-        for (uint64_t i = 0; i < count && gSCSBudget >= 30; i++) {
+        for (uint64_t i = 0; i < count && gSCSBudget >= 40; i++) {
             if (prio[i] != level || !r_is_objc_ptr(wins[i])) continue;
-            char txt[64] = {0};
-            uint64_t hit = scs_scan_window_description(wins[i], txt, sizeof(txt));
-            if (r_is_objc_ptr(hit)) {
-                snprintf(textOut, textLen, "%s", txt);
-                printf("[CLOCKSEC][DIAG] clock via desc window[%llu] class='%s' text='%s'\n",
-                       (unsigned long long)i, classes[i], txt);
-                return hit;
-            }
+            if (gSCSCandidateCount >= kSCSMaxCandidates) break;
+            scs_collect_from_window(wins[i], (int)i, classes[i]);
         }
+        if (gSCSCandidateCount >= kSCSMaxCandidates) break;
     }
 
     // Pass 2: bounded manual walk fallback.
-    for (int level = 3; level >= 0; level--) {
-        for (uint64_t i = 0; i < count && gSCSBudget >= 60; i++) {
-            if (prio[i] != level || !r_is_objc_ptr(wins[i])) continue;
-            uint64_t hit = scs_walk_for_clock(wins[i], 0, textOut, textLen);
-            if (r_is_objc_ptr(hit)) {
-                printf("[CLOCKSEC][DIAG] clock via walk window[%llu] class='%s' text='%s'\n",
-                       (unsigned long long)i, classes[i], textOut);
-                return hit;
+    if (gSCSCandidateCount == 0) {
+        for (int level = 3; level >= 0 && gSCSCandidateCount < kSCSMaxCandidates; level--) {
+            for (uint64_t i = 0; i < count && gSCSBudget >= 80; i++) {
+                if (prio[i] != level || !r_is_objc_ptr(wins[i])) continue;
+                char txt[64] = {0};
+                uint64_t hit = scs_walk_for_clock(wins[i], 0, txt, sizeof(txt));
+                if (r_is_objc_ptr(hit)) {
+                    char cls[96] = {0};
+                    scs_class_name(hit, cls, sizeof(cls));
+                    scs_collect_candidate(hit, (int)i, classes[i], cls, txt);
+                }
             }
         }
     }
 
-    // Diagnostics: filtered recursiveDescription highlights for every window.
-    printf("[CLOCKSEC][DIAG] lookup failed; window tree highlights follow\n");
-    for (uint64_t i = 0; i < count && gSCSBudget >= 20; i++) {
-        if (!r_is_objc_ptr(wins[i])) continue;
-        scs_log_desc_highlights(wins[i], classes[i], (int)i);
+    if (gSCSCandidateCount == 0) {
+        printf("[CLOCKSEC][DIAG] lookup failed; window tree highlights follow\n");
+        for (uint64_t i = 0; i < count && gSCSBudget >= 20; i++) {
+            if (!r_is_objc_ptr(wins[i])) continue;
+            scs_log_desc_highlights(wins[i], classes[i], (int)i);
+        }
     }
-    return 0;
+    return gSCSCandidateCount > 0;
 }
 
 static void scs_parse_ampm(const char *text)
@@ -483,6 +519,42 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
     }
 }
 
+// Update every cached clock candidate. iOS 27 renders STStatusBarData through
+// -stringValue, so call -setStringValue: when available and also keep -text
+// in sync for plain UILabel copies.
+static int scs_update_candidates(bool showSeconds)
+{
+    if (gSCSCandidateCount <= 0) return 0;
+    gSCSBudget = 256;
+    int okCount = 0;
+    for (int i = 0; i < gSCSCandidateCount; i++) {
+        SCSCandidate *c = &gSCSCandidates[i];
+        if (!r_is_objc_ptr(c->ptr)) continue;
+        char formatted[64] = {0};
+        if (showSeconds) {
+            scs_format_clock(formatted, sizeof(formatted), true);
+        } else {
+            snprintf(formatted, sizeof(formatted), "%s", c->orig);
+        }
+        uint64_t ns = scs_nsstring_utf8(formatted);
+        if (!r_is_objc_ptr(ns)) continue;
+        bool ok = false;
+        if (c->hasStringValue && gSCSBudget > 2) {
+            if (scs_spend()) {
+                r_msg2_main(c->ptr, "setStringValue:", ns, 0, 0, 0);
+                if (r_last_main_ok()) ok = true;
+            }
+        }
+        if (scs_spend()) {
+            r_msg2_main(c->ptr, "setText:", ns, 0, 0, 0);
+            if (r_last_main_ok()) ok = true;
+        }
+        scs_release_remote_obj(ns);
+        if (ok) okCount++;
+    }
+    return okCount;
+}
+
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
 {
     if (gSCSLookupFailed) return false;
@@ -490,42 +562,26 @@ bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
     if (!gSCSActive) {
         if (!showSeconds) return true;
         gSCSBudget = kSCSLookupBudget;
-        char text[64] = {0};
-        uint64_t label = scs_find_clock_label(text, sizeof(text));
-        if (!r_is_objc_ptr(label)) {
+        if (!scs_find_clock_candidates()) {
             gSCSLookupFailed = true;
             printf("[CLOCKSEC] system status-bar clock label not found; "
                    "falling back to overlay (no further lookups)\n");
             return false;
         }
-        gSCSClockLabel = label;
-        snprintf(gSCSOriginalText, sizeof(gSCSOriginalText), "%s", text);
-        bool ours = (strchr(text, ':') != strrchr(text, ':'));
-        if (!ours) scs_parse_ampm(text);
         gSCSActive = true;
-        printf("[CLOCKSEC] found clock label=0x%llx text='%s'\n",
-               (unsigned long long)label, text);
+        const char *sample = gSCSCandidates[0].orig;
+        bool ours = (strchr(sample, ':') != strrchr(sample, ':'));
+        if (!ours) scs_parse_ampm(sample);
     }
 
-    if (!r_is_objc_ptr(gSCSClockLabel)) {
-        gSCSLookupFailed = true;
-        return false;
-    }
-
-    char formatted[64] = {0};
-    if (showSeconds) {
-        scs_format_clock(formatted, sizeof(formatted), true);
-    } else {
-        snprintf(formatted, sizeof(formatted), "%s", gSCSOriginalText);
-    }
-
-    gSCSBudget = 16; // small, fixed budget for the per-tick setText:
-    uint64_t ns = scs_nsstring_utf8(formatted);
-    bool ok = scs_set_text(gSCSClockLabel, ns);
-    scs_release_remote_obj(ns);
+    int okCount = scs_update_candidates(showSeconds);
+    bool ok = okCount > 0;
     if (ok) {
-        printf("[CLOCKSEC] %s '%s'\n",
-               showSeconds ? "seconds" : "restore", formatted);
+        char formatted[64] = {0};
+        if (showSeconds) scs_format_clock(formatted, sizeof(formatted), true);
+        printf("[CLOCKSEC] %s '%s' ok=%d/%d\n",
+               showSeconds ? "seconds" : "restore", formatted,
+               okCount, gSCSCandidateCount);
     }
     return ok;
 }
@@ -536,17 +592,16 @@ bool statusbar_clock_seconds_stop_in_session(void)
         statusbar_clock_seconds_forget_remote_state();
         return true;
     }
-    gSCSBudget = 10; // fixed, tiny budget for restoring the stock clock text
-    bool ok = statusbar_clock_seconds_apply_in_session(false);
-    printf("[CLOCKSEC] stopped ok=%d\n", ok ? 1 : 0);
+    int okCount = scs_update_candidates(false);
+    printf("[CLOCKSEC] stopped ok=%d/%d\n", okCount, gSCSCandidateCount);
     statusbar_clock_seconds_forget_remote_state();
-    return ok;
+    return okCount > 0;
 }
 
 void statusbar_clock_seconds_forget_remote_state(void)
 {
-    gSCSClockLabel = 0;
-    gSCSOriginalText[0] = '\0';
+    gSCSCandidateCount = 0;
+    memset(gSCSCandidates, 0, sizeof(gSCSCandidates));
     gSCSLookupFailed = false;
     gSCSActive = false;
     gSCSBudget = kSCSLookupBudget;
