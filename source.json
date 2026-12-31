@@ -20,12 +20,12 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
-          "version": "1.0.10",
-          "buildVersion": "1000010",
+          "version": "1.0.11",
+          "buildVersion": "1000011",
           "date": "2026-12-31",
           "size": 0,
-          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.10/Cyanide-1.0.10-借鉴jinsb优化显秒与网速刷新.ipa",
-          "localizedDescription": "New 1.0.0 version line, for iOS 27.0 to 27.2.1 only. Adds Status Bar Gestures and Icon Size tweaks, live Enable switches, and a safe NiceBar Lite option to rewrite the stock status-bar clock with seconds (HH:mm:ss). 1.0.10 borrows from 34306/jinsb: the clock is recognised with jinsb's strict whole-string time regex (supports : and . separators and locale prefixes), the per-second rewrite is skipped when the string is unchanged, the heavy per-second and 5-second view-tree rescans are gone (only a lightweight superview liveness check, a minute-edge rescan and a slow 20s safety scan remain), and remote calls in the clock path no longer pay the 50ms settle. In seconds mode NiceBar Lite keeps rendering its other slots (network speed, battery, ...) alongside the seconds, hiding only the time slot; network speed uses jinsb NetHUD's interface filter (skipping utun/awdl/llw/ipsec to avoid double counting) and compact full-unit formatting, and the network-speed slot refreshes once a second with a slot-masked apply. Subsequent releases increment sequentially from 1.0.0 (1.0.1, 1.0.2, ...).",
+          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.11/Cyanide-1.0.11-完全复用jinsb方法重写显秒.ipa",
+          "localizedDescription": "New 1.0.0 version line, for iOS 27.0 to 27.2.1 only. Adds Status Bar Gestures and Icon Size tweaks, live Enable switches, and a safe NiceBar Lite option to rewrite the stock status-bar clock with seconds (HH:mm:ss). 1.0.11 throws away the earlier ad-hoc clock approaches and follows 34306/jinsb's 2nd tweak directly: the clock label is recognised only by jinsb's strict whole-string time regex, the string is built with NSDateFormatter (HH:mm:ss / HH:mm on stop), the label is tracked with jinsb's window/superview liveness check, and the once-a-second loop rewrites it only when the text differs from the target. Since Cyanide cannot install substrate hooks, the loop re-reads each tracked label every second so SpringBoard repainting its own clock is corrected at once, and a missing track, the minute edge or a slow 20s safety pass rediscovers labels the way jinsb's hooks would. Network speed keeps jinsb NetHUD's interface filter and compact full-unit formatting, refreshing once a second alongside the seconds. Subsequent releases increment sequentially from 1.0.0 (1.0.1, 1.0.2, ...).",
           "minOSVersion": "27.0"
         },
         {
