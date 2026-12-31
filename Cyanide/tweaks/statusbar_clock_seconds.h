@@ -15,7 +15,7 @@
 // Returns true only when the clock label was found and updated.
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds);
 
-// Restores the stock HH:mm / h:mm a text and original frame.
+// Restores the stock HH:mm / h:mm a text when seconds were applied.
 bool statusbar_clock_seconds_stop_in_session(void);
 
 // Clears cached remote pointers after a SpringBoard restart.

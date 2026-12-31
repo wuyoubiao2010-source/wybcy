@@ -6819,11 +6819,11 @@ static void settings_start_nicebarlite_live_loop(void)
                    !settings_cleanup_in_progress() &&
                    !g_nicebarlite_live_stop_requested &&
                    tick < kNiceBarLiteLiveMaxTicks) {
-                BOOL clockSecondsMode = [d boolForKey:kSettingsNiceBarLiteSystemClockSeconds];
-                useconds_t intervalUS = clockSecondsMode
-                    ? 500000
-                    : settings_live_interval(kNiceBarLiteLiveIntervalUS,
-                                             kNiceBarLiteLiveBackgroundIntervalUS);
+                // One-second cadence is enough for seconds and keeps the
+                // SpringBoard main-thread load low (the earlier 0.5s cadence
+                // combined with a full view-tree walk could freeze SpringBoard).
+                useconds_t intervalUS = settings_live_interval(kNiceBarLiteLiveIntervalUS,
+                                                               kNiceBarLiteLiveBackgroundIntervalUS);
                 if (!settings_statbar_screen_awake()) {
                     if (!pausedForSleep) {
                         pausedForSleep = YES;
@@ -18942,7 +18942,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Network speed overlay ported from d1y/cyanide-ios. When enabled, NSBar keeps a SpringBoard RemoteCall session open and refreshes roughly once per second.");
     }
     if (s == SectionNiceBarLite) {
-        return CyanideLocalized(@"Turn on \"System clock with seconds\" to rewrite the stock status-bar clock directly to HH:mm:ss without creating any floating window — a respring restores the stock clock. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
+        return CyanideLocalized(@"Turn on \"System clock with seconds\" to rewrite the stock status-bar clock directly to HH:mm:ss without creating any floating window — a respring restores the stock clock. If the clock label cannot be located on your iOS build, Cyanide automatically falls back to the normal overlay mode and logs one [CLOCKSEC][DIAG] view-tree dump. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
     }
     if (s == SectionAxonLite) {
         return CyanideLocalized(@"RemoteCall-only Axon port. It uses a live app-side loop rather than substrate hooks, so it lasts for the active Cyanide SpringBoard session.");

@@ -1376,12 +1376,14 @@ bool nicebarlite_apply_in_session(NiceBarLiteConfig config)
     gNBLApplyTick++;
     uint32_t oldSettleUS = r_settle_us(0);
     if (config.systemClockSeconds) {
-        // No floating window at all: remove any overlay left by a previous
-        // mode and rewrite the system status-bar clock directly.
-        nbl_remove_overlay_window();
-        bool ok = statusbar_clock_seconds_apply_in_session(true);
-        r_settle_us(oldSettleUS);
-        return ok;
+        // No floating window at all when the system clock label is found and
+        // updated. If it cannot be located, fall through to the normal overlay
+        // mode instead of leaving the user with neither seconds nor a readout.
+        if (statusbar_clock_seconds_apply_in_session(true)) {
+            nbl_remove_overlay_window();
+            r_settle_us(oldSettleUS);
+            return true;
+        }
     }
     uint32_t updateMask = config.updateMask;
     BOOL updateAll = (updateMask == 0);

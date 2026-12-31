@@ -7,9 +7,11 @@
 //    SBStatusBarWindow -> STUIStatusBar_Wrapper -> STUIStatusBar
 //      -> STUIStatusBarForegroundView -> STUIStatusBarStringView (clock)
 //
-//  The clock is a UILabel subclass whose -text is refreshed once a minute by
-//  SBStatusBarStateAggregator. Cyanide's live loop writes HH:mm:ss every tick,
-//  so seconds tick continuously without touching system files.
+//  SAFETY: every lookup has a hard RPC budget and runs at most once per
+//  SpringBoard session. A failed lookup never retries and never blocks the
+//  main thread again — NiceBar Lite falls back to its normal overlay mode.
+//  We only call -setText:, never -setFrame: / -sizeToFit, so we cannot
+//  disturb SpringBoard's status-bar layout.
 //
 
 #import "statusbar_clock_seconds.h"
@@ -21,29 +23,35 @@
 #import <string.h>
 #import <time.h>
 
-typedef struct {
-    double x;
-    double y;
-    double w;
-    double h;
-} SCSRect;
+// Hard cap on remote calls per lookup. Keeps a worst-case lookup well under
+// a second so SpringBoard's main thread can never be starved.
+static const int kSCSLookupBudget = 75;
+static const int kSCSMaxDepth = 5;
+static const int kSCSMaxChildrenPerView = 18;
+static const int kSCSMaxWindows = 16;
 
 static uint64_t gSCSClockLabel = 0;
 static bool gSCS12Hour = false;
 static bool gSCSAmPmSuffix = true;   // "3:28 PM" vs "下午3:28"
 static bool gSCSAmPmSpace = true;
 static char gSCSAmPmText[8] = "PM";
-static bool gSCSHasOriginalFrame = false;
-static SCSRect gSCSOriginalFrame = {0};
-static uint64_t gSCSLastWrittenTick = 0;
+static char gSCSOriginalText[64] = "";
+static bool gSCSLookupFailed = false;
+static bool gSCSActive = false;
+static int gSCSBudget = kSCSLookupBudget;
 
-// A clock label carries one colon (or two when we already wrote seconds), only
+static bool scs_spend(void)
+{
+    return --gSCSBudget > 0;
+}
+
+// A clock label carries one colon (or two when we already wrote seconds),
 // digits, separators and an optional AM/PM marker, and is short.
 static bool scs_looks_like_clock(const char *s, bool allowSeconds)
 {
     if (!s || !s[0]) return false;
     size_t len = strlen(s);
-    if (len < 4 || len > 18) return false;
+    if (len < 4 || len > 24) return false;
     int colons = 0;
     int digits = 0;
     for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
@@ -55,7 +63,7 @@ static bool scs_looks_like_clock(const char *s, bool allowSeconds)
         } else if (c == ' ') {
             // spacing around AM/PM
         } else if (c >= 0x80) {
-            // UTF-8 leading/trailing bytes for 上午 / 下午
+            // UTF-8 bytes for 上午 / 下午
         } else if (c == 'A' || c == 'P' || c == 'M' ||
                    c == 'a' || c == 'p' || c == 'm') {
             // AM / PM marker
@@ -67,19 +75,54 @@ static bool scs_looks_like_clock(const char *s, bool allowSeconds)
     return digits >= 3 && digits <= 6;
 }
 
+static bool scs_read_nsstring_text(uint64_t str, char *out, size_t outLen)
+{
+    out[0] = '\0';
+    if (!scs_spend() || !r_is_objc_ptr(str)) return false;
+    uint64_t buf = r_dlsym_call(R_TIMEOUT, "malloc", outLen, 0, 0, 0, 0, 0, 0, 0);
+    if (!buf) return false;
+    r_dlsym_call(R_TIMEOUT, "memset", buf, 0, outLen, 0, 0, 0, 0, 0);
+    bool copied = false;
+    if (r_responds(str, "getCString:maxLength:encoding:")) {
+        uint64_t ok = r_msg2(str, "getCString:maxLength:encoding:",
+                             buf, outLen, 4, 0);
+        if ((ok & 0xff) && remote_read(buf, out, outLen - 1)) {
+            out[outLen - 1] = '\0';
+            copied = out[0] != '\0';
+        }
+    }
+    r_free(buf);
+    return copied;
+}
+
+// -text first; if nil, try -attributedText -> -string (iOS 27 may back the
+// clock with an NSAttributedString).
 static bool scs_read_label_text(uint64_t label, char *out, size_t outLen)
 {
     out[0] = '\0';
+    if (!scs_spend() || !r_is_objc_ptr(label)) return false;
     uint64_t str = r_msg2_main_retained(label, "text");
-    if (!r_is_objc_ptr(str)) return false;
-    bool ok = r_read_nsstring(str, out, outLen);
-    r_release(str);
-    return ok && out[0] != '\0';
+    if (r_is_objc_ptr(str)) {
+        bool ok = scs_read_nsstring_text(str, out, outLen);
+        r_release(str);
+        if (ok) return true;
+    }
+    if (!scs_spend()) return false;
+    uint64_t attr = r_msg2_main_retained(label, "attributedText");
+    if (!r_is_objc_ptr(attr)) return false;
+    uint64_t inner = scs_spend()
+        ? r_msg2_main_retained(attr, "string") : 0;
+    r_release(attr);
+    if (!r_is_objc_ptr(inner)) return false;
+    bool ok = scs_read_nsstring_text(inner, out, outLen);
+    r_release(inner);
+    return ok;
 }
 
 static bool scs_class_name(uint64_t obj, char *out, size_t outLen)
 {
     out[0] = '\0';
+    if (!scs_spend() || !r_is_objc_ptr(obj)) return false;
     uint64_t remoteName = r_dlsym_call(R_TIMEOUT, "object_getClassName",
                                        obj, 0, 0, 0, 0, 0, 0, 0);
     if (!remoteName) return false;
@@ -94,6 +137,7 @@ static bool scs_class_name(uint64_t obj, char *out, size_t outLen)
 static uint64_t scs_nsstring_utf8(const char *cstr)
 {
     if (!cstr) cstr = "";
+    if (!scs_spend()) return 0;
     uint64_t buf = r_alloc_str(cstr);
     if (!buf) return 0;
     uint64_t cls = r_class("NSString");
@@ -119,15 +163,138 @@ static void scs_release_remote_obj(uint64_t obj)
 
 static bool scs_set_text(uint64_t label, uint64_t textObj)
 {
-    if (!r_is_objc_ptr(label) || !r_is_objc_ptr(textObj)) return false;
+    if (!scs_spend() || !r_is_objc_ptr(label) || !r_is_objc_ptr(textObj)) return false;
     r_msg2_main(label, "setText:", textObj, 0, 0, 0);
     return r_last_main_ok();
 }
 
-static bool scs_is_kind(uint64_t obj, uint64_t cls)
+// Class-name matching costs 2 remote calls per view instead of 3 separate
+// isKindOfClass: hops, and covers iOS 27 SystemStatusUI naming variants.
+static bool scs_is_clock_class(uint64_t view)
 {
-    if (!r_is_objc_ptr(obj) || !r_is_objc_ptr(cls)) return false;
-    return (r_msg2_main(obj, "isKindOfClass:", cls, 0, 0, 0) & 0xff) != 0;
+    char cls[96] = {0};
+    if (!scs_class_name(view, cls, sizeof(cls))) return false;
+    return strstr(cls, "StringView") || strstr(cls, "TimeView") ||
+           strstr(cls, "ClockView") || strstr(cls, "StatusTime") ||
+           strstr(cls, "Label");
+}
+
+static bool scs_match_clock_view(uint64_t view, char *textOut, size_t textLen)
+{
+    textOut[0] = '\0';
+    if (gSCSBudget < 8) return false;
+    if (!scs_is_clock_class(view)) return false;
+    if (!scs_read_label_text(view, textOut, textLen)) return false;
+    return scs_looks_like_clock(textOut, true);
+}
+
+// Bounded main-thread walk. Subviews snapshots are taken on main and their
+// elements read on main (r_msg2_main), avoiding off-main races with the live
+// SpringBoard view tree. Never walks the whole app keyWindow.
+static uint64_t scs_walk_for_clock(uint64_t view, int depth, char *textOut, size_t textLen)
+{
+    if (depth > kSCSMaxDepth || gSCSBudget < 6 || !r_is_objc_ptr(view)) return 0;
+    if (scs_match_clock_view(view, textOut, textLen)) return view;
+
+    uint64_t subs = r_msg2_main_retained(view, "subviews");
+    if (!r_is_objc_ptr(subs)) return 0;
+    if (!scs_spend()) { r_release(subs); return 0; }
+    uint64_t count = r_msg2_main(subs, "count", 0, 0, 0, 0);
+    if (count > kSCSMaxChildrenPerView) count = kSCSMaxChildrenPerView;
+    for (uint64_t i = 0; i < count && gSCSBudget >= 6; i++) {
+        if (!scs_spend()) break;
+        uint64_t child = r_msg2_main(subs, "objectAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(child)) continue;
+        uint64_t hit = scs_walk_for_clock(child, depth + 1, textOut, textLen);
+        if (hit) {
+            r_release(subs);
+            return hit;
+        }
+    }
+    r_release(subs);
+    return 0;
+}
+
+// One-shot diagnostic: prints the actual window/view class names so we can
+// adapt to a specific iOS build without ever retrying a heavy walk.
+static void scs_log_diagnostics(uint64_t app)
+{
+    if (!scs_spend() || !r_is_objc_ptr(app)) return;
+    uint64_t windows = r_msg2_main_retained(app, "windows");
+    if (!r_is_objc_ptr(windows)) return;
+    if (!scs_spend()) { r_release(windows); return; }
+    uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
+    if (count > kSCSMaxWindows) count = kSCSMaxWindows;
+    printf("[CLOCKSEC][DIAG] windows=%llu\n", (unsigned long long)count);
+    for (uint64_t i = 0; i < count && gSCSBudget >= 6; i++) {
+        if (!scs_spend()) break;
+        uint64_t win = r_msg2_main(windows, "objectAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(win)) continue;
+        char cls[96] = {0};
+        scs_class_name(win, cls, sizeof(cls));
+        printf("[CLOCKSEC][DIAG] window[%llu] class='%s'\n",
+               (unsigned long long)i, cls);
+        if (!strstr(cls, "StatusBar") && !strstr(cls, "statusBar") && i != 0) continue;
+        uint64_t subs = r_msg2_main_retained(win, "subviews");
+        if (!r_is_objc_ptr(subs)) continue;
+        if (!scs_spend()) { r_release(subs); continue; }
+        uint64_t n = r_msg2_main(subs, "count", 0, 0, 0, 0);
+        if (n > kSCSMaxChildrenPerView) n = kSCSMaxChildrenPerView;
+        for (uint64_t j = 0; j < n && gSCSBudget >= 4; j++) {
+            if (!scs_spend()) break;
+            uint64_t v = r_msg2_main(subs, "objectAtIndex:", j, 0, 0, 0);
+            if (!r_is_objc_ptr(v)) continue;
+            char vcls[96] = {0};
+            char txt[64] = {0};
+            scs_class_name(v, vcls, sizeof(vcls));
+            scs_read_label_text(v, txt, sizeof(txt));
+            printf("[CLOCKSEC][DIAG]   sub[%llu] %s text='%s'\n",
+                   (unsigned long long)j, vcls, txt);
+        }
+        r_release(subs);
+    }
+    r_release(windows);
+}
+
+static uint64_t scs_find_clock_label(char *textOut, size_t textLen)
+{
+    textOut[0] = '\0';
+    if (gSCSBudget < 20) return 0;
+    uint64_t appCls = r_class("UIApplication");
+    if (!r_is_objc_ptr(appCls) || !scs_spend()) return 0;
+    uint64_t app = r_msg2_main(appCls, "sharedApplication", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(app)) return 0;
+
+    uint64_t windows = r_msg2_main_retained(app, "windows");
+    if (!r_is_objc_ptr(windows)) {
+        scs_log_diagnostics(app);
+        return 0;
+    }
+    if (!scs_spend()) { r_release(windows); return 0; }
+    uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
+    if (count > kSCSMaxWindows) count = kSCSMaxWindows;
+    uint64_t statusBarWindow = 0;
+    for (uint64_t i = 0; i < count && gSCSBudget >= 6; i++) {
+        if (!scs_spend()) break;
+        uint64_t win = r_msg2_main(windows, "objectAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(win)) continue;
+        char cls[96] = {0};
+        if (!scs_class_name(win, cls, sizeof(cls))) continue;
+        if (strstr(cls, "StatusBar") || strstr(cls, "statusBar")) {
+            statusBarWindow = win;
+            break;
+        }
+    }
+    r_release(windows);
+
+    if (r_is_objc_ptr(statusBarWindow)) {
+        uint64_t hit = scs_walk_for_clock(statusBarWindow, 0, textOut, textLen);
+        if (r_is_objc_ptr(hit)) return hit;
+    }
+    // Only run diagnostics when we actually failed to find the clock.
+    gSCSBudget = 30;
+    scs_log_diagnostics(app);
+    return 0;
 }
 
 static void scs_parse_ampm(const char *text)
@@ -177,12 +344,14 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
     }
 
     if (gSCS12Hour && !gSCSAmPmSuffix) {
-        snprintf(out, outLen, "%s%s%d:%02d%s",
-                 gSCSAmPmText, gSCSAmPmSpace ? " " : "",
-                 hour, minute, seconds ? ":%02d" : "");
         if (seconds) {
-            size_t len = strlen(out);
-            snprintf(out + len, outLen - len, "%02d", second);
+            snprintf(out, outLen, "%s%s%d:%02d:%02d",
+                     gSCSAmPmText, gSCSAmPmSpace ? " " : "",
+                     hour, minute, second);
+        } else {
+            snprintf(out, outLen, "%s%s%d:%02d",
+                     gSCSAmPmText, gSCSAmPmSpace ? " " : "",
+                     hour, minute);
         }
         return;
     }
@@ -200,173 +369,61 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
     }
 }
 
-static bool scs_match_clock_view(uint64_t view, char *textOut, size_t textLen)
-{
-    static uint64_t clsST = 0;
-    static uint64_t clsLegacy = 0;
-    static uint64_t clsUILabel = 0;
-    if (!clsST) clsST = r_class("STUIStatusBarStringView");
-    if (!clsLegacy) clsLegacy = r_class("_UIStatusBarStringView");
-    if (!clsUILabel) clsUILabel = r_class("UILabel");
-
-    bool candidate = scs_is_kind(view, clsST) ||
-                     scs_is_kind(view, clsLegacy) ||
-                     scs_is_kind(view, clsUILabel);
-    if (!candidate) return false;
-
-    textOut[0] = '\0';
-    if (!scs_read_label_text(view, textOut, textLen)) return false;
-    return scs_looks_like_clock(textOut, true);
-}
-
-static uint64_t scs_walk_for_clock(uint64_t view, int depth, char *textOut, size_t textLen)
-{
-    if (depth > 10 || !r_is_objc_ptr(view)) return 0;
-    if (scs_match_clock_view(view, textOut, textLen)) return view;
-
-    uint64_t subs = r_msg2_main_retained(view, "subviews");
-    if (!r_is_objc_ptr(subs)) return 0;
-    uint64_t children[64];
-    int count = r_array_items_of_class(subs, 0, children, 64);
-    r_release(subs);
-    for (int i = 0; i < count; i++) {
-        uint64_t hit = scs_walk_for_clock(children[i], depth + 1, textOut, textLen);
-        if (hit) return hit;
-    }
-    return 0;
-}
-
-static uint64_t scs_find_clock_label(char *textOut, size_t textLen)
-{
-    textOut[0] = '\0';
-    uint64_t appCls = r_class("UIApplication");
-    if (!r_is_objc_ptr(appCls)) return 0;
-    uint64_t app = r_msg2_main(appCls, "sharedApplication", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(app)) return 0;
-
-    uint64_t windows = r_msg2_main_retained(app, "windows");
-    if (!r_is_objc_ptr(windows)) return 0;
-    uint64_t list[32];
-    int count = r_array_items_of_class(windows, 0, list, 32);
-    uint64_t statusBarWindow = 0;
-    uint64_t fallbackWindow = 0;
-    for (int i = 0; i < count; i++) {
-        char cls[96] = {0};
-        if (!scs_class_name(list[i], cls, sizeof(cls))) continue;
-        if (strstr(cls, "StatusBar") || strstr(cls, "statusBar")) {
-            statusBarWindow = list[i];
-            break;
-        }
-        if (!fallbackWindow) fallbackWindow = list[i];
-    }
-    r_release(windows);
-
-    uint64_t root = statusBarWindow ? statusBarWindow : fallbackWindow;
-    if (root) {
-        uint64_t hit = scs_walk_for_clock(root, 0, textOut, textLen);
-        if (hit) return hit;
-    }
-    // Some iOS builds host the status bar inside the key window.
-    uint64_t key = r_msg2_main(app, "keyWindow", 0, 0, 0, 0);
-    if (r_is_objc_ptr(key) && key != root) {
-        return scs_walk_for_clock(key, 0, textOut, textLen);
-    }
-    return 0;
-}
-
-static bool scs_read_frame(uint64_t label, SCSRect *out)
-{
-    memset(out, 0, sizeof(*out));
-    return r_msg2_main_struct_ret(label, "frame", out, sizeof(*out),
-                                  NULL, 0, NULL, 0, NULL, 0, NULL, 0);
-}
-
-static bool scs_set_frame(uint64_t label, SCSRect rect)
-{
-    r_msg2_main_raw(label, "setFrame:", &rect, sizeof(rect),
-                    NULL, 0, NULL, 0, NULL, 0);
-    return r_last_main_ok();
-}
-
-// Widen the clock label just enough for ":ss" while staying inside the
-// original status-bar slot (never encroaching on the Dynamic Island).
-static void scs_fit_label_for_seconds(uint64_t label)
-{
-    SCSRect frame = {0};
-    if (!scs_read_frame(label, &frame) || frame.w <= 0 || frame.h <= 0) return;
-    if (!gSCSHasOriginalFrame) {
-        gSCSOriginalFrame = frame;
-        gSCSHasOriginalFrame = true;
-    }
-    r_msg2_main(label, "sizeToFit", 0, 0, 0, 0);
-    SCSRect fitted = {0};
-    if (!scs_read_frame(label, &fitted)) {
-        scs_set_frame(label, frame);
-        return;
-    }
-    double maxW = gSCSOriginalFrame.w + 30.0;
-    double newW = fitted.w;
-    if (newW < gSCSOriginalFrame.w) newW = gSCSOriginalFrame.w;
-    if (newW > maxW) newW = maxW;
-    // Keep the original origin: the clock grows to the right, into the free
-    // space between the stock time and the Dynamic Island.
-    scs_set_frame(label, (SCSRect){ gSCSOriginalFrame.x, gSCSOriginalFrame.y,
-                                    newW, gSCSOriginalFrame.h });
-}
-
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
 {
-    char text[64] = {0};
-    uint64_t label = 0;
+    if (gSCSLookupFailed) return false;
 
-    if (r_is_objc_ptr(gSCSClockLabel) &&
-        scs_read_label_text(gSCSClockLabel, text, sizeof(text)) &&
-        scs_looks_like_clock(text, true)) {
-        label = gSCSClockLabel;
-    } else {
-        gSCSClockLabel = 0;
-        label = scs_find_clock_label(text, sizeof(text));
+    if (!gSCSActive) {
+        if (!showSeconds) return true;
+        gSCSBudget = kSCSLookupBudget;
+        char text[64] = {0};
+        uint64_t label = scs_find_clock_label(text, sizeof(text));
         if (!r_is_objc_ptr(label)) {
-            printf("[CLOCKSEC] system status-bar clock label not found\n");
+            gSCSLookupFailed = true;
+            printf("[CLOCKSEC] system status-bar clock label not found; "
+                   "falling back to overlay (no further lookups)\n");
             return false;
         }
         gSCSClockLabel = label;
-        gSCSHasOriginalFrame = false;
-        gSCSLastWrittenTick = 0;
+        snprintf(gSCSOriginalText, sizeof(gSCSOriginalText), "%s", text);
+        bool ours = (strchr(text, ':') != strrchr(text, ':'));
+        if (!ours) scs_parse_ampm(text);
+        gSCSActive = true;
         printf("[CLOCKSEC] found clock label=0x%llx text='%s'\n",
                (unsigned long long)label, text);
     }
 
-    // Detect the 12/24-hour convention whenever we see a stock system text.
-    bool ours = (strchr(text, ':') != strrchr(text, ':'));
-    if (!ours) scs_parse_ampm(text);
-
-    char formatted[64] = {0};
-    scs_format_clock(formatted, sizeof(formatted), showSeconds);
-    if (showSeconds && gSCSLastWrittenTick == 0) {
-        scs_fit_label_for_seconds(label);
+    if (!r_is_objc_ptr(gSCSClockLabel)) {
+        gSCSLookupFailed = true;
+        return false;
     }
 
+    char formatted[64] = {0};
+    if (showSeconds) {
+        scs_format_clock(formatted, sizeof(formatted), true);
+    } else {
+        snprintf(formatted, sizeof(formatted), "%s", gSCSOriginalText);
+    }
+
+    gSCSBudget = 16; // small, fixed budget for the per-tick setText:
     uint64_t ns = scs_nsstring_utf8(formatted);
-    bool ok = scs_set_text(label, ns);
+    bool ok = scs_set_text(gSCSClockLabel, ns);
     scs_release_remote_obj(ns);
-    if (ok) gSCSLastWrittenTick++;
-    printf("[CLOCKSEC] %s '%s' ok=%d writes=%llu\n",
-           showSeconds ? "seconds" : "restore", formatted, ok ? 1 : 0,
-           (unsigned long long)gSCSLastWrittenTick);
+    if (ok) {
+        printf("[CLOCKSEC] %s '%s'\n",
+               showSeconds ? "seconds" : "restore", formatted);
+    }
     return ok;
 }
 
 bool statusbar_clock_seconds_stop_in_session(void)
 {
-    bool ok = true;
-    if (r_is_objc_ptr(gSCSClockLabel)) {
-        ok = statusbar_clock_seconds_apply_in_session(false);
-        if (gSCSHasOriginalFrame) {
-            scs_set_frame(gSCSClockLabel, gSCSOriginalFrame);
-        }
-        printf("[CLOCKSEC] stopped ok=%d\n", ok ? 1 : 0);
+    if (!gSCSActive || gSCSLookupFailed) {
+        statusbar_clock_seconds_forget_remote_state();
+        return true;
     }
+    bool ok = statusbar_clock_seconds_apply_in_session(false);
+    printf("[CLOCKSEC] stopped ok=%d\n", ok ? 1 : 0);
     statusbar_clock_seconds_forget_remote_state();
     return ok;
 }
@@ -374,7 +431,8 @@ bool statusbar_clock_seconds_stop_in_session(void)
 void statusbar_clock_seconds_forget_remote_state(void)
 {
     gSCSClockLabel = 0;
-    gSCSHasOriginalFrame = false;
-    gSCSOriginalFrame = (SCSRect){0};
-    gSCSLastWrittenTick = 0;
+    gSCSOriginalText[0] = '\0';
+    gSCSLookupFailed = false;
+    gSCSActive = false;
+    gSCSBudget = kSCSLookupBudget;
 }
