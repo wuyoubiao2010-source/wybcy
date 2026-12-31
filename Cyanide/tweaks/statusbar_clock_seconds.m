@@ -543,14 +543,14 @@ static int scs_update_candidates(bool showSeconds)
 {
     if (gSCSCandidateCount <= 0) return 0;
     gSCSBudget = 256;
+    char formatted[64] = {0};
+    scs_format_clock(formatted, sizeof(formatted), showSeconds);
+    uint64_t ns = scs_nsstring_utf8(formatted);
+    if (!r_is_objc_ptr(ns)) return 0;
     int okCount = 0;
     for (int i = 0; i < gSCSCandidateCount; i++) {
         SCSCandidate *c = &gSCSCandidates[i];
         if (!r_is_objc_ptr(c->ptr)) continue;
-        char formatted[64] = {0};
-        scs_format_clock(formatted, sizeof(formatted), showSeconds);
-        uint64_t ns = scs_nsstring_utf8(formatted);
-        if (!r_is_objc_ptr(ns)) continue;
         bool ok = false;
         if (c->hasStringValue && gSCSBudget > 2) {
             if (scs_spend()) {
@@ -562,9 +562,9 @@ static int scs_update_candidates(bool showSeconds)
             r_msg2_main(c->ptr, "setText:", ns, 0, 0, 0);
             if (r_last_main_ok()) ok = true;
         }
-        scs_release_remote_obj(ns);
         if (ok) okCount++;
     }
+    scs_release_remote_obj(ns);
     return okCount;
 }
 
@@ -657,15 +657,19 @@ bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
     localtime_r(&now, &nowTm);
     if (showSeconds && gSCSActive) {
         uint64_t nowMs = scs_now_ms();
-        if (nowMs - gSCSLastRebindMs >= 400) {
+        if (nowMs - gSCSLastRebindMs >= 1000) {
             gSCSLastRebindMs = nowMs;
-            scs_rebind_from_cached_windows();
+            bool rebound = scs_rebind_from_cached_windows();
+            if (!rebound && (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 3)) {
+                gSCSLastRefreshTime = now;
+                scs_refresh_candidates();
+            }
         }
     }
     if (showSeconds && gSCSActive) {
-        // Full rescan every couple of seconds so a rebuilt status bar (new
-        // icon, app switch, back to Home Screen) is picked up within one tick.
-        if (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 2) {
+        // Periodic full rescan (a few seconds apart) picks up a rebuilt status
+        // bar in another window without hammering SpringBoard every tick.
+        if (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 5) {
             gSCSLastRefreshTime = now;
             bool refreshed = scs_refresh_candidates();
             if (!refreshed) {
