@@ -20,6 +20,15 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
+          "version": "1.0.13",
+          "buildVersion": "1000013",
+          "date": "2026-12-31",
+          "size": 0,
+          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.13/Cyanide-1.0.13-2nd新增上下位置调整.ipa",
+          "localizedDescription": "1.0.13 adds a Vertical offset slider to 2nd's settings: moves the two-line clock (time and date) up or down from -12 to 12 pt without touching 2nd's layout.",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "1.0.12",
           "buildVersion": "1000012",
           "date": "2026-12-31",

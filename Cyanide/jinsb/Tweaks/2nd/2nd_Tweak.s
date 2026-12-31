@@ -388,6 +388,8 @@ Lloh49:
 	mov	x0, x19
 	mov	x2, x20
 	bl	_objc_msgSend
+	mov	x0, x19
+	bl	_jinsb_time_offset_apply
 	mov	x0, x20
 	ldp	x29, x30, [sp, #32]             ; 16-byte Folded Reload
 	ldp	x20, x19, [sp, #16]             ; 16-byte Folded Reload
@@ -677,6 +679,8 @@ LBB7_10:                                ;   in Loop: Header=BB7_5 Depth=2
 	mov	x1, x28
 	mov	x2, x20
 	bl	_objc_msgSend
+	mov	x0, x19
+	bl	_jinsb_time_offset_apply
 LBB7_11:                                ;   in Loop: Header=BB7_5 Depth=2
 	add	x25, x25, #1
 	subs	x23, x23, #1
@@ -908,6 +912,8 @@ Lloh101:
 	mov	x0, x19
 	mov	x2, x21
 	bl	_objc_msgSend
+	mov	x0, x19
+	bl	_jinsb_time_offset_apply
 	mov	x0, x21
 	bl	_objc_release
 	adrp	x21, _trackedTimeViews@PAGE

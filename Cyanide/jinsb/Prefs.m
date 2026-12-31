@@ -36,8 +36,9 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             TX(@"dateFormat", @"Date format", @"E dd/MM/yyyy"),
             SL(@"timeSize", @"Time size", 15, 8, 24, 0.5),
             SL(@"dateSize", @"Date size", 8, 5, 16, 0.5),
+            SL(@"verticalOffset", @"Vertical offset (pt)", 0, -12, 12, 0.5),
             CH(@"timeWeight", @"Time weight", @"Semibold", @"Regular", @"Medium", @"Semibold", @"Bold"),
-            NOTE(@"Formats use the Unicode date patterns: HH:mm, h:mm a, E dd/MM/yyyy, EEEE d MMM, ..."),
+            NOTE(@"Formats use the Unicode date patterns: HH:mm, h:mm a, E dd/MM/yyyy, EEEE d MMM, ...\nVertical offset moves the clock and the date together: negative goes up, positive goes down."),
         ],
         @"NetHUD": @[
             CH(@"form", @"Layout", @"Automatic", @"Automatic", @"Beside the bell", @"One line at the top"),
