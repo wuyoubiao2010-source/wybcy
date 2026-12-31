@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build Cyanide for iphoneos and package the resulting .app into a versioned IPA
-# under build/, e.g. build/Cyanide-1.0.14.ipa, with a build/Cyanide.ipa
-# symlink pointing at the latest build. With SDK=iphonesimulator, build the
-# simulator .app and skip IPA packaging.
+# under build/, e.g. build/Cyanide-1.0.4-修复iOS27状态栏时钟定位.ipa, with a
+# build/Cyanide.ipa symlink pointing at the latest build. With SDK=iphonesimulator,
+# build the simulator .app and skip IPA packaging.
 #
 # Run as: ./scripts/build.sh
 # Override defaults with env vars:
 #   SCHEME, CONFIG (Debug|Release|VPhone Debug), SDK (iphoneos|iphonesimulator),
-#   ARCHS, IPHONEOS_DEPLOYMENT_TARGET
+#   ARCHS, IPHONEOS_DEPLOYMENT_TARGET, CYANIDE_CHANGE_TAG (override CHANGE_TAG)
 #
 # The version comes from CFBundleShortVersionString in the built Info.plist
 # (= the MARKETING_VERSION build setting in the xcodeproj). Bump
@@ -240,7 +240,12 @@ fi
 . "$PWD/scripts/sdk-stamp.sh"
 stamp_minimum_sdk "$APP_PATH/Cyanide"
 
-IPA_OUT="$PWD/build/${IPA_PREFIX}-${VERSION}.ipa"
+CHANGE_SLUG="$("$PWD/scripts/change-tag.sh" "${CYANIDE_CHANGE_TAG:-}")"
+if [ -n "$CHANGE_SLUG" ]; then
+    IPA_OUT="$PWD/build/${IPA_PREFIX}-${VERSION}-${CHANGE_SLUG}.ipa"
+else
+    IPA_OUT="$PWD/build/${IPA_PREFIX}-${VERSION}.ipa"
+fi
 IPA_BASENAME="$(basename "$IPA_OUT")"
 LATEST_BASENAME="$(basename "$IPA_LATEST")"
 

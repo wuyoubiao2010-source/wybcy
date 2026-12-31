@@ -65,9 +65,11 @@
 #import "tweaks/locked_previews.h"
 #import "tweaks/switcher_autoclose.h"
 #import "tweaks/carrier_alias.h"
-#import "tweaks/cylinder.h"
+#import "jinsb/Cylinder/cylinder.h"
+#import "jinsb/Prefs.h"
+#import "jinsb/Bridge.h"
+#import "jinsb/JinsbRuntime.h"
 #import "CarrierAliasViewController.h"
-#import "CylinderEffectsViewController.h"
 #import "AppPickerViewController.h"
 #import "tweaks/hide_home_bar.h"
 #import "tweaks/QuickLoader.h"
@@ -1169,9 +1171,11 @@ static bool settings_stop_carrieralias_registered(BOOL springboardWillDie)
 
 static bool settings_stop_cylinder_registered(BOOL springboardWillDie)
 {
-    if (springboardWillDie) {
+    // Cylinder is jinsb's tweak now: it runs in SpringBoard through the jinsb engine, not through Cyanide's own
+    // SpringBoard session. With the engine not ready there is nothing of ours to stop.
+    if (springboardWillDie || !g_rl_ready) {
         cylinder_forget_remote_state();
-        return false;
+        return !springboardWillDie;
     }
     return cylinder_stop_in_session();
 }
@@ -7711,6 +7715,7 @@ void settings_application_did_enter_background(void)
     // the ABBA deadlock window of panics 1+3). In-flight operations finish
     // under the gate mutex; the round-6 teardown below handles the rest.
     excport_gate_set_backgrounded(true);
+    jinsb_engine_backgrounded();
     if (__sync_lock_test_and_set(&g_app_in_background, 1)) return;
     settings_keepalive_idle_watch(++g_keepalive_idle_watch_generation, 0);
 
@@ -7818,6 +7823,7 @@ void settings_application_will_enter_foreground(void)
     // gate is a lifecycle fact, not a foreground-work item: open it (and
     // clear the background flag) unconditionally, then gate the rest.
     g_app_in_background = 0;
+    jinsb_engine_foregrounded();
     settings_terminus_live_pump_refresh();
     // Round 35: open the activation settle window — a fresh SpringBoard hijack
     // defers until it elapses (runningboardd task_policy_set ABBA avoidance).
@@ -9415,12 +9421,14 @@ static BOOL settings_key_is_cylinder(NSString *key)
     return [key isEqualToString:kSettingsCylinderEnabled] || [key isEqualToString:kSettingsCylinderEffect];
 }
 
-// It runs in SpringBoard on its own, so one apply is all there is to it.
+// Cylinder is jinsb's tweak: its switch is jinsb's "tweak.Cylinder" and its effect is the jinsb preference
+// "pref.Cylinder.effect". The jinsb engine picks them up the next time it is started (see the jinsb settings).
 static bool settings_apply_cylinder(NSUserDefaults *d)
 {
-    bool ok = cylinder_apply_in_session([d stringForKey:kSettingsCylinderEffect]);
-    settings_mark_tweak_applied(kSettingsCylinderEnabled, ok && [d boolForKey:kSettingsCylinderEnabled]);
-    return ok;
+    const BOOL on = [d boolForKey:kSettingsCylinderEnabled];
+    rl_tweak_set(@"Cylinder", on);
+    settings_mark_tweak_applied(kSettingsCylinderEnabled, on);
+    return true;
 }
 
 // After icons have moved: an effect that is on belongs to where they were.
@@ -10053,19 +10061,10 @@ static void settings_schedule_live_apply_for_key(NSString *key)
     }
 
     if (settings_key_is_cylinder(key)) {
-        // Off, or changed: not what SpringBoard has now.
-        settings_mark_tweak_applied(kSettingsCylinderEnabled, NO);
+        // jinsb's Cylinder takes its switch from jinsb's preferences, so there is nothing to do in SpringBoard
+        // here: record the switch for the next start of the jinsb engine.
+        settings_apply_cylinder(d);
         settings_notify_package_queue_changed_async();
-        if (!g_springboard_rc_ready) return;
-        dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            @synchronized (settings_rc_lock()) {
-                if (settings_cleanup_in_progress() || !g_springboard_rc_ready) return;
-                const BOOL on = [d boolForKey:kSettingsCylinderEnabled];
-                bool ok = on ? settings_apply_cylinder(d) : cylinder_stop_in_session();
-                printf("[SETTINGS] live Cylinder %s result=%d\n", on ? "apply" : "stop", ok);
-            }
-            settings_notify_package_queue_changed_async();
-        });
         return;
     }
 
@@ -10666,6 +10665,17 @@ void settings_register_defaults(void)
         kSettingsCarrierAliasRules: @[],
         kSettingsCylinderEnabled: @NO,
         kSettingsCylinderEffect: @"Cube",
+        // jinsb tweak switches (rl_tweak_on reads "tweak.<name>"; these match jinsb's own defaults)
+        @"tweak.2nd": @YES,
+        @"tweak.NetHUD": @YES,
+        @"tweak.MilkyWay": @YES,
+        @"tweak.Atria": @NO,
+        @"tweak.RealActionButton": @NO,
+        @"tweak.ClipLog": @NO,
+        @"tweak.Themes": @NO,
+        @"tweak.DuoMirror": @NO,
+        @"tweak.Dock5": @NO,
+        @"tweak.Cylinder": @NO,
         kSettingsSwitcherAutoCloseBundles: @"",
         kSettingsInstallRightAway: @YES,
 
@@ -17976,25 +17986,80 @@ static const NSInteger kPasscodePreviewRow = 1;
 
 - (NSArray<NSDictionary *> *)cylinderRows
 {
-    NSString *effect = [NSUserDefaults.standardUserDefaults stringForKey:kSettingsCylinderEffect];
+    // The effect is jinsb's Cylinder preference now; the list of effects is the one in its settings.
+    NSString *effect = rl_pref_string("Cylinder", "effect");
+    if (!effect.length) effect = @"Cube";
     return @[
-        @{ @"kind": @"info", @"title": cylinder_effect_summary(effect), @"subtitle": @"Plays while you swipe between home screen pages." },
+        @{ @"kind": @"info", @"title": cylinder_effect_summary(effect), @"subtitle": @"Plays while you swipe between home screen pages. Change it in the jinsb settings, then start the jinsb engine." },
         @{ @"kind": @"button", @"title": @"Choose Effect…", @"action": @"cylinder-pick" },
     ];
 }
 
 - (void)presentCylinderPicker
 {
+    TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:@"Cylinder"];
+    page.title = @"Cylinder";
+    [self.navigationController pushViewController:page animated:YES];
+}
+
+#pragma mark - jinsb engine
+
+// jinsb's ten tweaks, in the order the page lists them. The switches are jinsb's own keys ("tweak.<name>"), the
+// values rl_tweak_on() reads when the engine starts.
+- (NSArray<NSDictionary *> *)jinsbRows
+{
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    [rows addObject:@{ @"kind": @"info", @"title": @"jinsb Engine", @"subtitle": jinsb_engine_status() }];
+    if (!jinsb_engine_ready()) {
+        [rows addObject:@{ @"kind": @"button", @"title": @"Start jinsb Engine", @"action": @"jinsb-start", @"style": @"prominent" }];
+    } else {
+        [rows addObject:@{ @"kind": @"button", @"title": @"Remove Hooks (SpringBoard back to stock)", @"action": @"jinsb-stop-hooks", @"destructive": @YES }];
+    }
+    NSArray<NSString *> *names = @[ @"2nd", @"NetHUD", @"MilkyWay", @"Atria", @"RealActionButton", @"ClipLog", @"Themes", @"DuoMirror", @"Dock5", @"Cylinder" ];
+    NSDictionary<NSString *, NSString *> *notes = @{
+        @"2nd":            @"Status bar clock and date: seconds, custom formats",
+        @"NetHUD":         @"Network speed beside the status bar",
+        @"MilkyWay":       @"Apps in resizable windows on SpringBoard",
+        @"Atria":          @"Home screen layout customisation (hide icon labels)",
+        @"RealActionButton": @"Action button: single and double press actions",
+        @"ClipLog":        @"Clipboard history panel",
+        @"Themes":         @"Icon themes from Documents/Themes",
+        @"DuoMirror":      @"Two-display iPhone: mirror the home screen",
+        @"Dock5":          @"Five icons in the Dock",
+        @"Cylinder":       @"Page turn effects while swiping",
+    };
+    for (NSString *name in names) {
+        BOOL fits = rl_tweak_fits(name);
+        NSMutableDictionary *r = [@{ @"title": name,
+                                     @"subtitle": rl_device_is_duo() || fits ? (notes[name] ?: @"") : @"Only for the two-display iPhone",
+                                     @"key": [@"tweak." stringByAppendingString:name],
+                                     @"disabled": @(!fits) } mutableCopy];
+        [rows addObject:r];
+        if (prefs_schema(name).count) {
+            [rows addObject:@{ @"kind": @"button", @"title": [NSString stringWithFormat:@"%@ Settings…", name],
+                               @"action": [@"jinsb-prefs:" stringByAppendingString:name] }];
+        }
+    }
+    return rows;
+}
+
+- (void)jinsbStartEngine
+{
     __weak typeof(self) weakSelf = self;
-    CylinderEffectsViewController *picker = [[CylinderEffectsViewController alloc]
-        initWithSetting:[NSUserDefaults.standardUserDefaults stringForKey:kSettingsCylinderEffect]
-               onChange:^(NSString *setting) {
-            [NSUserDefaults.standardUserDefaults setObject:setting forKey:kSettingsCylinderEffect];
-            settings_note_package_configuration_changed(kSettingsCylinderEffect);
-            settings_schedule_live_apply_for_key(kSettingsCylinderEffect);
-            [weakSelf.tableView reloadData];
+    UIAlertController *wait = [UIAlertController alertControllerWithTitle:@"jinsb"
+        message:@"Starting the jinsb engine…\nThis takes a few seconds."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:wait animated:YES completion:nil];
+    jinsb_engine_start(^(BOOL ok, NSString *message) {
+        __strong typeof(weakSelf) me = weakSelf; if (!me) return;
+        [me dismissViewControllerAnimated:YES completion:^{
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:ok ? @"jinsb engine started" : @"jinsb engine not started"
+                message:message preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+            [me presentViewController:a animated:YES completion:nil];
+            [me.tableView reloadData];
         }];
-    [self.navigationController pushViewController:picker animated:YES];
+    }];
 }
 
 - (void)presentCarrierAliasEditor
@@ -18216,6 +18281,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
         case SectionCarrierAlias: return self.carrierAliasRows;
         case SectionCylinder: return self.cylinderRows;
+        case SectionJinsb: return self.jinsbRows;
         case SectionLiveWP: return self.liveWPRows;
         case SectionQuickLoader: return self.quickLoaderRows;
         case SectionRepoTweaks: return self.repoTweaksRows;
@@ -18232,6 +18298,7 @@ static const NSInteger kPasscodePreviewRow = 1;
 - (NSArray<NSDictionary *> *)allTweakBundleRows
 {
     return @[
+        @{ @"title": @"jinsb",              @"icon": @"wand.and.stars",                     @"color": [UIColor systemPurpleColor], @"section": @(SectionJinsb) },
         @{ @"title": @"Launch Options",     @"icon": @"bolt.fill",                          @"color": [UIColor systemRedColor],    @"section": @(SectionLaunch) },
         @{ @"title": @"SBCustomizer",       @"icon": @"square.grid.3x3.fill",                @"color": [UIColor systemBlueColor],   @"section": @(SectionSBC) },
         @{ @"title": @"StatBar",            @"icon": @"thermometer.medium",                  @"color": [UIColor systemRedColor],    @"section": @(SectionStatBar) },
@@ -18569,8 +18636,10 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Adds extra padding and per-icon scaling on top of the stock home/dock layout. Defaults are zero padding and 100% scale (no change). Toggle Enable on and hit Run to apply; values aren't persisted across respring.");
     }
     if (s == SectionCylinder) {
-        return @"Pages move in 3D while you swipe between them.\n\n"
-               @"Run Cyanide after choosing, and keep it open with the screen on until the run finishes. New icons and pages get the effect too; run it again after moving many icons, adding widgets or changing the size of the home screen grid. A respring removes it until the next run.";
+        return @"Pages move in 3D while you swipe between them. This is jinsb's Cylinder: pick the effect here, turn Cylinder on below and start (or restart) the jinsb engine. A respring removes it until the engine starts it again.";
+    }
+    if (s == SectionJinsb) {
+        return @"jinsb engine (ported from 34306/jinsb 2.1.1): the call channel and hooks run in SpringBoard, carrying jinsb's tweaks. Start the engine once after opening Cyanide; the switches pick what the next start puts into SpringBoard. Keep Cyanide open in the background: closing it or a respring removes the tweaks.";
     }
     if (s == SectionCarrierAlias) {
         return @"Shows your own names for your carriers. A name follows the carrier, not the SIM slot, so it stays right when eSIMs trade places. "
@@ -23139,6 +23208,25 @@ void cyanide_present_contact(UIViewController *host)
     if (indexPath.section == SectionCylinder) {
         NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
         if ([row[@"action"] isEqualToString:@"cylinder-pick"]) [self presentCylinderPicker];
+        return;
+    }
+
+    if (indexPath.section == SectionJinsb) {
+        NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
+        NSString *action = row[@"action"];
+        if ([action isEqualToString:@"jinsb-start"]) { [self jinsbStartEngine]; return; }
+        if ([action isEqualToString:@"jinsb-stop-hooks"]) {
+            jinsb_engine_remove_hooks();
+            [self.tableView reloadData];
+            return;
+        }
+        if ([action hasPrefix:@"jinsb-prefs:"]) {
+            NSString *tweak = [action substringFromIndex:@"jinsb-prefs:".length];
+            TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:tweak];
+            page.title = tweak;
+            [self.navigationController pushViewController:page animated:YES];
+            return;
+        }
         return;
     }
 

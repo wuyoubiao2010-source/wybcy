@@ -20,6 +20,15 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
+          "version": "1.0.12",
+          "buildVersion": "1000012",
+          "date": "2026-12-31",
+          "size": 0,
+          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.12/Cyanide-1.0.12-原版重做完整移植jinsb引擎与全部10个tweak.ipa",
+          "localizedDescription": "Rebuilt from the upstream Cyanide-terminus Beta 9 source (2.0.11). New jinsb settings section: ports 34306/jinsb 2.1.1's complete injection engine (Inject/Pump/Hook/Bridge/TweakRT/Prefs, with the kernel side on Cyanide's Terminus backend) and all ten jinsb tweaks (2nd, NetHUD, MilkyWay, Atria, RealActionButton, ClipLog, Themes, DuoMirror, Dock5, Cylinder) with their settings pages. Cylinder now uses jinsb's implementation; the earlier 1.0.x status-bar gestures, icon size and NiceBar seconds changes are dropped.",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "2.0.11",
           "buildVersion": "2000011",
           "date": "2026-12-30",

@@ -7,11 +7,14 @@
 #   ./scripts/release.sh "commit message"               # auto-bump patch + commit msg, push, build, release
 #   ./scripts/release.sh "commit message" "release notes"   # custom notes for the GH Release
 #   NOTES_FILE=NOTES.md ./scripts/release.sh "..."      # read notes from a file
-#   BUMP=minor ./scripts/release.sh "..."               # bump minor (1.0.14 -> 1.1.0)
-#   BUMP=major ./scripts/release.sh "..."               # bump major (1.0.14 -> 2.0.0)
+#   BUMP=minor ./scripts/release.sh "..."               # bump minor (1.0.0 -> 1.1.0)
+#   BUMP=major ./scripts/release.sh "..."               # bump major (1.0.0 -> 2.0.0)
 #   BUMP=none  ./scripts/release.sh "..."               # leave MARKETING_VERSION as-is
-#   VERSION=1.5.3 ./scripts/release.sh "..."            # set an explicit version
-#   TAG=v1.2.3 ./scripts/release.sh "..."               # override tag (defaults to v${VERSION})
+#   VERSION=1.0.1 ./scripts/release.sh "..."            # set an explicit version
+#   TAG=v1.0.0 ./scripts/release.sh "..."               # override tag (defaults to v${VERSION})
+#
+# Version line starts at 1.0.0 and increases sequentially (1.0.0 -> 1.0.1 ->
+# 1.0.2 -> ...) with the default BUMP=patch.
 #
 # The release script owns versioning end-to-end: it edits MARKETING_VERSION and
 # CURRENT_PROJECT_VERSION in the xcodeproj, commits the bump (along with any
