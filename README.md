@@ -512,6 +512,15 @@ an unsigned IPA to:
 build/Cyanide.ipa
 ```
 
+### Naming rule
+
+Every revision increments `MARKETING_VERSION` sequentially (`1.0.0`, `1.0.1`,
+`1.0.2`, ...) and updates `CHANGE_TAG` with a short summary of that revision's
+change. Builds are named `Cyanide-<version>-<change-tag>.ipa` and CI uploads
+`Cyanide-unsigned-<version>-<change-tag>`, so each package states both its
+version and what changed. `CYANIDE_CHANGE_TAG` (or the `change_tag` workflow
+dispatch input) overrides the tag for a one-off build.
+
 Equivalent manual build:
 
 ```sh

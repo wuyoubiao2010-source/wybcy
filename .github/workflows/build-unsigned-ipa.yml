@@ -6,6 +6,11 @@ name: Build unsigned IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      change_tag:
+        description: 'Optional override for the change-point tag appended to the IPA and Artifact name'
+        required: false
+        type: string
   push:
     branches: [main, master]
     tags: ['v*']
@@ -58,10 +63,20 @@ jobs:
           file "$APP/Cyanide"
           echo "IPA_VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      - name: Resolve change tag
+        run: |
+          CHANGE_SLUG="$(./scripts/change-tag.sh "${{ inputs.change_tag }}")"
+          echo "CHANGE_SLUG=$CHANGE_SLUG" >> "$GITHUB_ENV"
+          if [ -n "$CHANGE_SLUG" ]; then
+            echo "ARTIFACT_NAME=Cyanide-unsigned-${{ env.IPA_VERSION }}-${CHANGE_SLUG}" >> "$GITHUB_ENV"
+          else
+            echo "ARTIFACT_NAME=Cyanide-unsigned-${{ env.IPA_VERSION }}" >> "$GITHUB_ENV"
+          fi
+
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Cyanide-unsigned-${{ env.IPA_VERSION }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: build/Cyanide-*.ipa
           if-no-files-found: error
           retention-days: 90
