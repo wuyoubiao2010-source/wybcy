@@ -46,6 +46,7 @@ enum {
 
 typedef struct {
     uint64_t ptr;
+    uint64_t win;
     int winIdx;
     char winCls[64];
     char cls[96];
@@ -63,13 +64,19 @@ static bool gSCSLookupFailed = false;
 static bool gSCSActive = false;
 static bool gSCSQuiet = false;
 static time_t gSCSLastRefreshTime = 0;
-static time_t gSCSLastRefreshMinute = -1;
-static int gSCSMinuteRefreshCount = 0;
+static uint64_t gSCSLastRebindMs = 0;
 static int gSCSBudget = kSCSLookupBudget;
 
 static bool scs_spend(void)
 {
     return --gSCSBudget > 0;
+}
+
+static uint64_t scs_now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000ull + (uint64_t)ts.tv_nsec / 1000000ull;
 }
 
 // A clock label carries one colon (or two once we wrote seconds), at least two
@@ -213,14 +220,16 @@ static bool scs_candidate_exists(uint64_t ptr)
     return false;
 }
 
-static void scs_collect_candidate(uint64_t ptr, int winIdx, const char *winCls,
-                                  const char *cls, const char *text)
+static void scs_collect_candidate(uint64_t ptr, uint64_t win, int winIdx,
+                                  const char *winCls, const char *cls,
+                                  const char *text)
 {
     if (!r_is_objc_ptr(ptr) || gSCSCandidateCount >= kSCSMaxCandidates) return;
     if (scs_candidate_exists(ptr)) return;
     SCSCandidate *c = &gSCSCandidates[gSCSCandidateCount];
     memset(c, 0, sizeof(*c));
     c->ptr = ptr;
+    c->win = win;
     c->winIdx = winIdx;
     snprintf(c->winCls, sizeof(c->winCls), "%s", winCls ? winCls : "?");
     snprintf(c->cls, sizeof(c->cls), "%s", cls ? cls : "?");
@@ -239,8 +248,8 @@ static void scs_collect_candidate(uint64_t ptr, int winIdx, const char *winCls,
 // pointers we can message directly. Collect every clock-like candidate instead
 // of stopping at the first one: iOS 27 can host several copies of the clock
 // across SBStatusBarWindow and SBSystemApertureWindow.
-static void scs_collect_from_description(const char *desc, int winIdx,
-                                         const char *winCls)
+static void scs_collect_from_description(const char *desc, uint64_t win,
+                                         int winIdx, const char *winCls)
 {
     if (!desc) return;
     const char *p = desc;
@@ -266,7 +275,7 @@ static void scs_collect_from_description(const char *desc, int winIdx,
                         char txt[64] = {0};
                         if (scs_read_label_text(ptr, txt, sizeof(txt)) &&
                             scs_looks_like_clock(txt, true)) {
-                            scs_collect_candidate(ptr, winIdx, winCls, cls, txt);
+                            scs_collect_candidate(ptr, win, winIdx, winCls, cls, txt);
                         }
                     }
                 }
@@ -286,7 +295,7 @@ static void scs_collect_from_window(uint64_t win, int idx, const char *cls)
     if (!buf) { r_release(desc); return; }
     bool ok = scs_read_nsstring_truncated(desc, buf, kSCSDescBufSize);
     r_release(desc);
-    if (ok) scs_collect_from_description(buf, idx, cls);
+    if (ok) scs_collect_from_description(buf, win, idx, cls);
     free(buf);
 }
 
@@ -439,7 +448,7 @@ static bool scs_find_clock_candidates(void)
                 if (r_is_objc_ptr(hit)) {
                     char cls[96] = {0};
                     scs_class_name(hit, cls, sizeof(cls));
-                    scs_collect_candidate(hit, (int)i, classes[i], cls, txt);
+                    scs_collect_candidate(hit, wins[i], (int)i, classes[i], cls, txt);
                 }
             }
         }
@@ -580,6 +589,49 @@ static bool scs_refresh_candidates(void)
     return found;
 }
 
+// Cheap per-tick rebind: re-read the recursiveDescription of the windows that
+// currently host clock candidates and pick up any rebuilt STUIStatusBarStringView
+// (status-bar icon changes, app switches, returning to the Home Screen).
+static bool scs_rebind_from_cached_windows(void)
+{
+    if (gSCSCandidateCount <= 0) return false;
+    uint64_t wins[kSCSMaxCandidates];
+    int idxs[kSCSMaxCandidates];
+    char clss[kSCSMaxCandidates][64];
+    int n = 0;
+    for (int i = 0; i < gSCSCandidateCount; i++) {
+        uint64_t w = gSCSCandidates[i].win;
+        if (!r_is_objc_ptr(w)) continue;
+        bool dup = false;
+        for (int j = 0; j < n; j++) if (wins[j] == w) { dup = true; break; }
+        if (dup) continue;
+        wins[n] = w;
+        idxs[n] = gSCSCandidates[i].winIdx;
+        snprintf(clss[n], sizeof(clss[n]), "%s", gSCSCandidates[i].winCls);
+        n++;
+    }
+    if (n == 0) return false;
+
+    SCSCandidate backup[kSCSMaxCandidates];
+    int backupCount = gSCSCandidateCount;
+    memcpy(backup, gSCSCandidates, sizeof(gSCSCandidates));
+
+    gSCSBudget = 160;
+    gSCSCandidateCount = 0;
+    bool quiet = gSCSQuiet;
+    gSCSQuiet = true;
+    for (int i = 0; i < n; i++) {
+        scs_collect_from_window(wins[i], idxs[i], clss[i]);
+    }
+    gSCSQuiet = quiet;
+    if (gSCSCandidateCount == 0) {
+        memcpy(gSCSCandidates, backup, sizeof(gSCSCandidates));
+        gSCSCandidateCount = backupCount;
+        return false;
+    }
+    return true;
+}
+
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
 {
     if (gSCSLookupFailed) return false;
@@ -604,19 +656,21 @@ bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
     struct tm nowTm;
     localtime_r(&now, &nowTm);
     if (showSeconds && gSCSActive) {
-        time_t minuteKey = now / 60;
-        if (minuteKey != gSCSLastRefreshMinute) {
-            gSCSLastRefreshMinute = minuteKey;
-            gSCSMinuteRefreshCount = 0;
+        uint64_t nowMs = scs_now_ms();
+        if (nowMs - gSCSLastRebindMs >= 400) {
+            gSCSLastRebindMs = nowMs;
+            scs_rebind_from_cached_windows();
         }
-        bool minuteEdge = (nowTm.tm_sec <= 2) && (gSCSMinuteRefreshCount < 2);
-        bool stale = (gSCSLastRefreshTime == 0) || (now - gSCSLastRefreshTime >= 55);
-        if (minuteEdge || stale) {
-            if (minuteEdge) gSCSMinuteRefreshCount++;
+    }
+    if (showSeconds && gSCSActive) {
+        // Full rescan every couple of seconds so a rebuilt status bar (new
+        // icon, app switch, back to Home Screen) is picked up within one tick.
+        if (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 2) {
             gSCSLastRefreshTime = now;
             bool refreshed = scs_refresh_candidates();
-            printf("[CLOCKSEC][DIAG] refresh minuteEdge=%d ok=%d candidates=%d\n",
-                   minuteEdge ? 1 : 0, refreshed ? 1 : 0, gSCSCandidateCount);
+            if (!refreshed) {
+                printf("[CLOCKSEC][DIAG] periodic refresh found no candidates\n");
+            }
         }
     }
 
@@ -659,7 +713,6 @@ void statusbar_clock_seconds_forget_remote_state(void)
     gSCSLookupFailed = false;
     gSCSActive = false;
     gSCSLastRefreshTime = 0;
-    gSCSLastRefreshMinute = -1;
-    gSCSMinuteRefreshCount = 0;
+    gSCSLastRebindMs = 0;
     gSCSBudget = kSCSLookupBudget;
 }

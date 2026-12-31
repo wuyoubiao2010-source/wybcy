@@ -6815,23 +6815,27 @@ static void settings_start_nicebarlite_live_loop(void)
         NSUInteger tick = 0;
         NSUInteger failures = 0;
         BOOL pausedForSleep = NO;
+        uint64_t lastFullApplyNs = 0;
         @try {
             while ([d boolForKey:kSettingsNiceBarLiteEnabled] &&
                    !settings_cleanup_in_progress() &&
                    !g_nicebarlite_live_stop_requested &&
                    tick < kNiceBarLiteLiveMaxTicks) {
-                // One-second cadence is enough for seconds and keeps the
-                // SpringBoard main-thread load low (the earlier 0.5s cadence
-                // combined with a full view-tree walk could freeze SpringBoard).
+                // One-second cadence for the full apply keeps the SpringBoard
+                // main-thread load low. In system-clock-seconds mode we poll
+                // the clock every 250ms and only refresh the clock label; the
+                // full apply (labels, weather, etc.) still runs once a second.
                 useconds_t intervalUS = settings_live_interval(kNiceBarLiteLiveIntervalUS,
                                                                kNiceBarLiteLiveBackgroundIntervalUS);
+                BOOL clockMode = [d boolForKey:kSettingsNiceBarLiteSystemClockSeconds];
+                useconds_t sleepUS = clockMode ? 250000 : intervalUS;
                 if (!settings_statbar_screen_awake()) {
                     if (!pausedForSleep) {
                         pausedForSleep = YES;
                         printf("[SETTINGS] NiceBar Lite paused while screen is asleep\n");
                     }
                     settings_live_loop_sleep_interruptible(0,
-                                                           intervalUS,
+                                                           sleepUS,
                                                            &g_nicebarlite_live_stop_requested);
                     continue;
                 }
@@ -6840,6 +6844,25 @@ static void settings_start_nicebarlite_live_loop(void)
                     printf("[SETTINGS] NiceBar Lite resumed after screen wake\n");
                 }
 
+                uint64_t nowNs = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+                uint64_t intervalNs = (uint64_t)intervalUS * 1000ull;
+                BOOL dueForFullApply = !clockMode || lastFullApplyNs == 0 ||
+                                       (nowNs - lastFullApplyNs >= intervalNs);
+
+                if (clockMode && !dueForFullApply) {
+                    @synchronized (settings_rc_lock()) {
+                        if (settings_cleanup_in_progress() ||
+                            ![d boolForKey:kSettingsNiceBarLiteEnabled] ||
+                            !g_springboard_rc_ready) break;
+                        statusbar_clock_seconds_apply_in_session(true);
+                    }
+                    settings_live_loop_sleep_interruptible(0,
+                        sleepUS,
+                        &g_nicebarlite_live_stop_requested);
+                    continue;
+                }
+
+                lastFullApplyNs = nowNs;
                 bool ok = false;
                 settings_nicebar_refresh_weather_if_needed(NO, nil);
                 @synchronized (settings_rc_lock()) {
@@ -6858,7 +6881,7 @@ static void settings_start_nicebarlite_live_loop(void)
                 if (failures >= settings_live_failure_limit(3)) break;
                 tick++;
                 settings_live_loop_sleep_interruptible(0,
-                    intervalUS,
+                    sleepUS,
                     &g_nicebarlite_live_stop_requested);
             }
         } @finally {
