@@ -18059,7 +18059,7 @@ static const NSInteger kPasscodePreviewRow = 1;
             [me presentViewController:a animated:YES completion:nil];
             [me.tableView reloadData];
         }];
-    }];
+    });
 }
 
 - (void)presentCarrierAliasEditor
