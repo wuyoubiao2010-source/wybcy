@@ -61,6 +61,10 @@ static bool gSCSAmPmSpace = true;
 static char gSCSAmPmText[8] = "PM";
 static bool gSCSLookupFailed = false;
 static bool gSCSActive = false;
+static bool gSCSQuiet = false;
+static time_t gSCSLastRefreshTime = 0;
+static time_t gSCSLastRefreshMinute = -1;
+static int gSCSMinuteRefreshCount = 0;
 static int gSCSBudget = kSCSLookupBudget;
 
 static bool scs_spend(void)
@@ -222,9 +226,11 @@ static void scs_collect_candidate(uint64_t ptr, int winIdx, const char *winCls,
     snprintf(c->cls, sizeof(c->cls), "%s", cls ? cls : "?");
     snprintf(c->orig, sizeof(c->orig), "%s", text ? text : "");
     c->hasStringValue = (gSCSBudget > 2 && r_responds_main(ptr, "setStringValue:")) ? true : false;
-    printf("[CLOCKSEC][DIAG] candidate[%d] win[%d]/%s cls='%s' text='%s' setStringValue=%d\n",
-           gSCSCandidateCount, winIdx, c->winCls, c->cls, c->orig,
-           c->hasStringValue ? 1 : 0);
+    if (!gSCSQuiet) {
+        printf("[CLOCKSEC][DIAG] candidate[%d] win[%d]/%s cls='%s' text='%s' setStringValue=%d\n",
+               gSCSCandidateCount, winIdx, c->winCls, c->cls, c->orig,
+               c->hasStringValue ? 1 : 0);
+    }
     gSCSCandidateCount++;
 }
 
@@ -390,7 +396,7 @@ static bool scs_find_clock_candidates(void)
     if (!scs_spend()) { r_release(windows); return false; }
     uint64_t count = r_msg2_main(windows, "count", 0, 0, 0, 0);
     if (count > kSCSMaxWindows) count = kSCSMaxWindows;
-    printf("[CLOCKSEC][DIAG] windows=%llu\n", (unsigned long long)count);
+    if (!gSCSQuiet) printf("[CLOCKSEC][DIAG] windows=%llu\n", (unsigned long long)count);
 
     uint64_t wins[kSCSMaxWindows] = {0};
     int prio[kSCSMaxWindows] = {0};
@@ -405,8 +411,10 @@ static bool scs_find_clock_candidates(void)
         wins[i] = win;
         snprintf(classes[i], sizeof(classes[i]), "%s", cls);
         prio[i] = scs_window_priority(cls);
-        printf("[CLOCKSEC][DIAG] window[%llu] class='%s' prio=%d\n",
-               (unsigned long long)i, cls, prio[i]);
+        if (!gSCSQuiet) {
+            printf("[CLOCKSEC][DIAG] window[%llu] class='%s' prio=%d\n",
+                   (unsigned long long)i, cls, prio[i]);
+        }
     }
     r_release(windows);
 
@@ -437,7 +445,7 @@ static bool scs_find_clock_candidates(void)
         }
     }
 
-    if (gSCSCandidateCount == 0) {
+    if (gSCSCandidateCount == 0 && !gSCSQuiet) {
         printf("[CLOCKSEC][DIAG] lookup failed; window tree highlights follow\n");
         for (uint64_t i = 0; i < count && gSCSBudget >= 20; i++) {
             if (!r_is_objc_ptr(wins[i])) continue;
@@ -531,11 +539,7 @@ static int scs_update_candidates(bool showSeconds)
         SCSCandidate *c = &gSCSCandidates[i];
         if (!r_is_objc_ptr(c->ptr)) continue;
         char formatted[64] = {0};
-        if (showSeconds) {
-            scs_format_clock(formatted, sizeof(formatted), true);
-        } else {
-            snprintf(formatted, sizeof(formatted), "%s", c->orig);
-        }
+        scs_format_clock(formatted, sizeof(formatted), showSeconds);
         uint64_t ns = scs_nsstring_utf8(formatted);
         if (!r_is_objc_ptr(ns)) continue;
         bool ok = false;
@@ -555,6 +559,27 @@ static int scs_update_candidates(bool showSeconds)
     return okCount;
 }
 
+// Re-scan all windows after the system refreshes its status-bar data (the
+// minute rollover rebuilds the clock views, invalidating the cached pointers).
+// Keeps the previous candidates when the rescan finds nothing.
+static bool scs_refresh_candidates(void)
+{
+    SCSCandidate backup[kSCSMaxCandidates];
+    int backupCount = gSCSCandidateCount;
+    memcpy(backup, gSCSCandidates, sizeof(gSCSCandidates));
+    gSCSBudget = 400;
+    gSCSCandidateCount = 0;
+    bool quiet = gSCSQuiet;
+    gSCSQuiet = true;
+    bool found = scs_find_clock_candidates();
+    gSCSQuiet = quiet;
+    if (!found) {
+        memcpy(gSCSCandidates, backup, sizeof(gSCSCandidates));
+        gSCSCandidateCount = backupCount;
+    }
+    return found;
+}
+
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
 {
     if (gSCSLookupFailed) return false;
@@ -569,12 +594,41 @@ bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
             return false;
         }
         gSCSActive = true;
+        gSCSLastRefreshTime = time(NULL);
         const char *sample = gSCSCandidates[0].orig;
         bool ours = (strchr(sample, ':') != strrchr(sample, ':'));
         if (!ours) scs_parse_ampm(sample);
     }
 
+    time_t now = time(NULL);
+    struct tm nowTm;
+    localtime_r(&now, &nowTm);
+    if (showSeconds && gSCSActive) {
+        time_t minuteKey = now / 60;
+        if (minuteKey != gSCSLastRefreshMinute) {
+            gSCSLastRefreshMinute = minuteKey;
+            gSCSMinuteRefreshCount = 0;
+        }
+        bool minuteEdge = (nowTm.tm_sec <= 2) && (gSCSMinuteRefreshCount < 2);
+        bool stale = (gSCSLastRefreshTime == 0) || (now - gSCSLastRefreshTime >= 55);
+        if (minuteEdge || stale) {
+            if (minuteEdge) gSCSMinuteRefreshCount++;
+            gSCSLastRefreshTime = now;
+            bool refreshed = scs_refresh_candidates();
+            printf("[CLOCKSEC][DIAG] refresh minuteEdge=%d ok=%d candidates=%d\n",
+                   minuteEdge ? 1 : 0, refreshed ? 1 : 0, gSCSCandidateCount);
+        }
+    }
+
     int okCount = scs_update_candidates(showSeconds);
+    if (okCount == 0 && showSeconds && gSCSActive &&
+        (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 5)) {
+        gSCSLastRefreshTime = now;
+        bool refreshed = scs_refresh_candidates();
+        printf("[CLOCKSEC][DIAG] write failed; rescan ok=%d candidates=%d\n",
+               refreshed ? 1 : 0, gSCSCandidateCount);
+        if (refreshed) okCount = scs_update_candidates(showSeconds);
+    }
     bool ok = okCount > 0;
     if (ok) {
         char formatted[64] = {0};
@@ -604,5 +658,8 @@ void statusbar_clock_seconds_forget_remote_state(void)
     memset(gSCSCandidates, 0, sizeof(gSCSCandidates));
     gSCSLookupFailed = false;
     gSCSActive = false;
+    gSCSLastRefreshTime = 0;
+    gSCSLastRefreshMinute = -1;
+    gSCSMinuteRefreshCount = 0;
     gSCSBudget = kSCSLookupBudget;
 }
