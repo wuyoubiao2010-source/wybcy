@@ -57,6 +57,9 @@ typedef struct {
 typedef struct {
     NiceBarLiteSlotConfig slots[NiceBarLiteSlotCount];
     bool celsius;
+    // When true, rewrite SpringBoard's system clock label to include seconds
+    // instead of creating the floating overlay window.
+    bool systemClockSeconds;
     uint32_t updateMask;
     double topSideInsetOffset;
     double bottomSideInsetOffset;

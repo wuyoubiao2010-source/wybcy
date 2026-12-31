@@ -5796,8 +5796,6 @@ Apple Watch Ultra 3 目前无法与 iOS 26 以下的版本配对。
 		<string>实时叠加层。启用后，StatBar 会让 SpringBoard RemoteCall 会话保持打开。刷新率在 Cyanide 切到后台且屏幕仍亮着时有效；屏幕锁定或休眠时，StatBar 会暂停。</string>
 		<key>Network speed overlay ported from d1y/cyanide-ios. When enabled, NSBar keeps a SpringBoard RemoteCall session open and refreshes roughly once per second.</key>
 		<string>移植自 d1y/cyanide-ios 的网速叠加层。启用后，NSBar 会让 SpringBoard RemoteCall 会话保持打开，大约每秒刷新一次。</string>
-		<key>Tap a box to choose what it shows. NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.</key>
-		<string>轻点方框，选择要显示的内容。NiceBar Lite 会在刘海或灵动岛周围的状态栏位置（包括底部居中位置）显示纯文本。天气根据你的当前位置从 Open-Meteo 获取，温度单位取决于“摄氏度”开关。</string>
 		<key>RemoteCall-only Axon port. It uses a live app-side loop rather than substrate hooks, so it lasts for the active Cyanide SpringBoard session.</key>
 		<string>仅通过 RemoteCall 实现的 Axon 移植版。它在 App 一侧持续运行循环，而不使用 Substrate 钩子，因此只在当前的 Cyanide SpringBoard 会话中有效。</string>
 		<key>Runtime patch. It changes SpringBoard's app switcher style in memory, writes no system files, and a respring restores stock. Unsupported builds may glitch the app switcher or crash SpringBoard.</key>
@@ -7524,6 +7522,14 @@ The effects are from Cylinder by Reed Weichler and Ryan Nair (MIT License), by t
 		<string>为状态栏添加双击和长按快捷操作。打开“启用”开关（或在安装器中安装“状态栏快捷手势”插件），设置双击动作（0 = 关闭，1 = 锁屏，2 = 返回主屏幕，3 = 控制中心）、是否长按锁屏及响应区域。改动会通过 SpringBoard 实时生效，无需再点击“运行”；注销后手势会移除。动作通过调用 SpringBoard 自身的方法实现，具体可用性取决于 iOS 版本；若某动作被跳过，请查看日志。</string>
 		<key>Resizes all Home Screen and Dock icons with one slider, from 50% to 150% of the stock size, leaving padding untouched. Turn on Enable (or install the Icon Size package) and drag the slider — changes apply live, no Run needed. Newly added pages use the size too until respring. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins.</key>
 		<string>用一个滑块统一调节主屏幕与程序坞的所有图标大小，范围为默认尺寸的 50% 至 150%，且不改变间距。打开“启用”开关（或在安装器中安装“桌面图标大小”插件）后拖动滑块即可实时生效，无需再点击“运行”；注销前新增的页面也会沿用该尺寸。“桌面图标大小”与“Home Layout Extras”共用同一图标缩放设置，请只启用其中一个——以最后应用的为准。</string>
+		<key>Turn on "System clock with seconds" to rewrite the stock status-bar clock directly to HH:mm:ss without creating any floating window — a respring restores the stock clock. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.</key>
+		<string>打开“系统时钟显示秒”后，直接把系统状态栏原有的时钟改为 HH:mm:ss，不创建任何浮窗；注销后恢复系统原样。关闭该开关时，轻点方框选择各位置显示的内容：NiceBar Lite 会在刘海或灵动岛周围的状态栏位置（包括底部居中位置）显示纯文本。天气根据你的当前位置从 Open-Meteo 获取，温度单位取决于“摄氏度”开关。</string>
+		<key>System clock with seconds</key>
+		<string>系统时钟显示秒</string>
+		<key>Rewrites the stock status-bar clock to HH:mm:ss with no floating window.</key>
+		<string>直接把系统状态栏时钟改为 HH:mm:ss，不创建浮窗。</string>
+		<key>System clock seconds</key>
+		<string>系统时钟秒数</string>
 	</dict>
 </dict>
 </plist>

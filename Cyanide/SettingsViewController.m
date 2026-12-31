@@ -619,6 +619,7 @@ NSString * const kSettingsNSBarPosition = @"NSBarPosition";
 
 NSString * const kSettingsNiceBarLiteEnabled = @"NiceBarLiteEnabled";
 static NSString * const kSettingsNiceBarLiteCelsius = @"NiceBarLiteCelsius";
+static NSString * const kSettingsNiceBarLiteSystemClockSeconds = @"NiceBarLiteSystemClockSeconds";
 static NSString * const kSettingsNiceBarLiteSlotKindPrefix = @"NiceBarLiteSlotKind";
 static NSString * const kSettingsNiceBarLiteSlotSystemPrefix = @"NiceBarLiteSlotSystem";
 static NSString * const kSettingsNiceBarLiteSlotTextPrefix = @"NiceBarLiteSlotText";
@@ -4600,6 +4601,7 @@ static NiceBarLiteConfig settings_nicebar_config_from_defaults(NSUserDefaults *d
     NiceBarLiteConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
     cfg.celsius = [d boolForKey:kSettingsNiceBarLiteCelsius];
+    cfg.systemClockSeconds = [d boolForKey:kSettingsNiceBarLiteSystemClockSeconds];
     cfg.topSideInsetOffset = [d integerForKey:kSettingsNiceBarLiteLayoutTopSideInset];
     cfg.bottomSideInsetOffset = [d integerForKey:kSettingsNiceBarLiteLayoutBottomSideInset];
     cfg.topYOffset = [d integerForKey:kSettingsNiceBarLiteLayoutTopY];
@@ -6817,8 +6819,11 @@ static void settings_start_nicebarlite_live_loop(void)
                    !settings_cleanup_in_progress() &&
                    !g_nicebarlite_live_stop_requested &&
                    tick < kNiceBarLiteLiveMaxTicks) {
-                useconds_t intervalUS = settings_live_interval(kNiceBarLiteLiveIntervalUS,
-                                                               kNiceBarLiteLiveBackgroundIntervalUS);
+                BOOL clockSecondsMode = [d boolForKey:kSettingsNiceBarLiteSystemClockSeconds];
+                useconds_t intervalUS = clockSecondsMode
+                    ? 500000
+                    : settings_live_interval(kNiceBarLiteLiveIntervalUS,
+                                             kNiceBarLiteLiveBackgroundIntervalUS);
                 if (!settings_statbar_screen_awake()) {
                     if (!pausedForSleep) {
                         pausedForSleep = YES;
@@ -9395,6 +9400,7 @@ static BOOL settings_key_is_nicebarlite(NSString *key)
 {
     if ([key isEqualToString:kSettingsNiceBarLiteEnabled] ||
         [key isEqualToString:kSettingsNiceBarLiteCelsius] ||
+        [key isEqualToString:kSettingsNiceBarLiteSystemClockSeconds] ||
         [key isEqualToString:kSettingsNiceBarLiteLayoutTopSideInset] ||
         [key isEqualToString:kSettingsNiceBarLiteLayoutBottomSideInset] ||
         [key isEqualToString:kSettingsNiceBarLiteLayoutTopY] ||
@@ -17770,6 +17776,10 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 - (NSArray<NSDictionary *> *)nicebarLiteRows
 {
     return @[
+        @{ @"kind": @"toggle",
+           @"key": kSettingsNiceBarLiteSystemClockSeconds,
+           @"title": @"System clock with seconds",
+           @"subtitle": @"Rewrites the stock status-bar clock to HH:mm:ss with no floating window." },
         @{ @"kind": @"nicebar-grid" },
         @{ @"kind": @"info",
            @"title": @"Layout",
@@ -18349,6 +18359,8 @@ static const NSInteger kPasscodePreviewRow = 1;
     } else if (section == SectionNSBar) {
         [out addObject:@{@"title": @"Position", @"value": settings_nsbar_position_name([d integerForKey:kSettingsNSBarPosition])}];
     } else if (section == SectionNiceBarLite) {
+        [out addObject:@{@"title": @"System clock seconds",
+                         @"value": [d boolForKey:kSettingsNiceBarLiteSystemClockSeconds] ? @"On" : @"Off"}];
         for (NSInteger i = 0; i < NiceBarLiteSlotCount; i++) {
             NSInteger kind = [d integerForKey:settings_nicebar_key(kSettingsNiceBarLiteSlotKindPrefix, i)];
             [out addObject:@{@"title": settings_nicebar_slot_name(i),
@@ -18930,7 +18942,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Network speed overlay ported from d1y/cyanide-ios. When enabled, NSBar keeps a SpringBoard RemoteCall session open and refreshes roughly once per second.");
     }
     if (s == SectionNiceBarLite) {
-        return CyanideLocalized(@"Tap a box to choose what it shows. NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
+        return CyanideLocalized(@"Turn on \"System clock with seconds\" to rewrite the stock status-bar clock directly to HH:mm:ss without creating any floating window — a respring restores the stock clock. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
     }
     if (s == SectionAxonLite) {
         return CyanideLocalized(@"RemoteCall-only Axon port. It uses a live app-side loop rather than substrate hooks, so it lasts for the active Cyanide SpringBoard session.");

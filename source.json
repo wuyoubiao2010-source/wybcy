@@ -20,12 +20,12 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
-          "version": "1.0.1",
-          "buildVersion": "1000001",
+          "version": "1.0.2",
+          "buildVersion": "1000002",
           "date": "2026-12-31",
           "size": 0,
-          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.1/Cyanide-1.0.1.ipa",
-          "localizedDescription": "New 1.0.0 version line, for iOS 27.0 to 27.2.1 only. Adds Status Bar Gestures and Icon Size tweaks, with Simplified Chinese localization. Subsequent releases increment sequentially from 1.0.0 (1.0.1, 1.0.2, ...).",
+          "downloadURL": "https://github.com/wuyoubiao2010-source/wybcy/releases/download/v1.0.2/Cyanide-1.0.2.ipa",
+          "localizedDescription": "New 1.0.0 version line, for iOS 27.0 to 27.2.1 only. Adds Status Bar Gestures and Icon Size tweaks, live Enable switches, and a NiceBar Lite option to rewrite the stock status-bar clock with seconds (HH:mm:ss) without an extra floating window. Subsequent releases increment sequentially from 1.0.0 (1.0.1, 1.0.2, ...).",
           "minOSVersion": "27.0"
         },
         {

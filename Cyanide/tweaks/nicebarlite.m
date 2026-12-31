@@ -6,6 +6,7 @@
 
 #import "nicebarlite.h"
 #import "nicebarlite_traffic_counter.h"
+#import "statusbar_clock_seconds.h"
 #import "remote_objc.h"
 #import "../TaskRop/RemoteCall.h"
 #import "../LogTextView.h"
@@ -131,6 +132,8 @@ static CFMutableDictionaryRef (*pIOServiceMatching)(const char *) = NULL;
 static io_service_t (*pIOServiceGetMatchingService)(mach_port_t, CFDictionaryRef) = NULL;
 static CFTypeRef (*pIORegistryEntryCreateCFProperty)(io_service_t, CFStringRef, CFAllocatorRef, uint32_t) = NULL;
 static kern_return_t (*pIOObjectRelease)(io_object_t) = NULL;
+
+static bool nbl_remove_overlay_window(void);
 
 static bool nbl_should_log_tick(void)
 {
@@ -1372,6 +1375,14 @@ bool nicebarlite_apply_in_session(NiceBarLiteConfig config)
     uint64_t applyStartUs = nbl_now_us();
     gNBLApplyTick++;
     uint32_t oldSettleUS = r_settle_us(0);
+    if (config.systemClockSeconds) {
+        // No floating window at all: remove any overlay left by a previous
+        // mode and rewrite the system status-bar clock directly.
+        nbl_remove_overlay_window();
+        bool ok = statusbar_clock_seconds_apply_in_session(true);
+        r_settle_us(oldSettleUS);
+        return ok;
+    }
     uint32_t updateMask = config.updateMask;
     BOOL updateAll = (updateMask == 0);
     BOOL trace = nbl_should_trace_apply();
@@ -1694,7 +1705,7 @@ bool nicebarlite_apply_in_session(NiceBarLiteConfig config)
     return ok;
 }
 
-bool nicebarlite_stop_in_session(void)
+static bool nbl_remove_overlay_window(void)
 {
     uint64_t UIApplication = r_class("UIApplication");
     if (!r_is_objc_ptr(UIApplication)) return false;
@@ -1708,10 +1719,17 @@ bool nicebarlite_stop_in_session(void)
     if (r_is_objc_ptr(win)) {
         r_msg2_main(win, "setHidden:", 1, 0, 0, 0);
         r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject", app, assocKey, 0, 1, 0, 0, 0, 0);
+        nicebarlite_forget_remote_state();
     }
-    nicebarlite_forget_remote_state();
-    printf("[NICEBARLITE] stopped\n");
     return true;
+}
+
+bool nicebarlite_stop_in_session(void)
+{
+    bool ok = nbl_remove_overlay_window();
+    statusbar_clock_seconds_stop_in_session();
+    printf("[NICEBARLITE] stopped\n");
+    return ok;
 }
 
 void nicebarlite_forget_remote_state(void)
