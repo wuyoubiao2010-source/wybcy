@@ -42,6 +42,7 @@
 #import "tweaks/experimental_tweaks.h"
 #import "tweaks/nsbar.h"
 #import "tweaks/nicebarlite.h"
+#import "tweaks/statusbar_clock_seconds.h"
 #import "tweaks/axonlite.h"
 #import "tweaks/darksword_tweaks.h"
 #import "tweaks/darksword_drag.h"
@@ -10323,6 +10324,14 @@ static void settings_schedule_live_apply_for_key(NSString *key)
     }
 
     if (settings_key_is_nicebarlite(key)) {
+        // Turning the clock-seconds switch off restores the stock clock (if it
+        // was ever applied) and clears the one-shot lookup-failed cache so a
+        // later toggle-on can re-diagnose after a SpringBoard view change.
+        if ([key isEqualToString:kSettingsNiceBarLiteSystemClockSeconds] &&
+            ![d boolForKey:kSettingsNiceBarLiteSystemClockSeconds] &&
+            g_springboard_rc_ready) {
+            statusbar_clock_seconds_stop_in_session();
+        }
         BOOL forceWeatherRefresh = [key isEqualToString:kSettingsNiceBarLiteCelsius];
         if (forceWeatherRefresh || [key hasPrefix:kSettingsNiceBarLiteSlotKindPrefix]) {
             settings_nicebar_refresh_weather_if_needed(forceWeatherRefresh, nil);
