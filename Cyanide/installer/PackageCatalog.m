@@ -136,6 +136,8 @@ static const NSInteger kSecCarPlay          = SectionCarPlay;
 static const NSInteger kSecSwitcherAutoClose = SectionSwitcherAutoClose;
 static const NSInteger kSecCarrierAlias     = SectionCarrierAlias;
 static const NSInteger kSecCylinder         = SectionCylinder;
+static const NSInteger kSecStatusBarGestures = SectionStatusBarGestures;
+static const NSInteger kSecIconSize          = SectionIconSize;
 
 + (NSArray<Package *> *)allPackages
 {
@@ -348,6 +350,32 @@ static const NSInteger kSecCylinder         = SectionCylinder;
             ];
         }
 
+        Package *statusBarGestures = [[Package alloc] initWithIdentifier:@"com.cyanide.statusbar-gestures"
+                                                   name:@"Status Bar Gestures"
+                                       shortDescription:@"Double-tap and long-press shortcuts on the status bar"
+                                        longDescription:@"Adds a transparent hit area along the status bar with a configurable double-tap action (Lock, Home Screen or Control Center) and an optional long-press to lock. You can restrict the active zone to the full bar, the left third or the right third.\n\nActions call SpringBoard's own methods; no system files are modified. Install this tweak and hit Run. A respring removes the gestures.\n\nIf an action does not exist on your iOS build, Cyanide logs it and skips that action."
+                                                version:@"1.0"
+                                                 author:@"community"
+                                               category:@"SpringBoard"
+                                             symbolName:@"hand.tap.fill"
+                                                   kind:PackageInstallKindToggle
+                                             enabledKey:kSettingsStatusBarGesturesEnabled
+                                                  isNew:YES];
+        statusBarGestures.settingsSection = kSecStatusBarGestures;
+
+        Package *iconSize = [[Package alloc] initWithIdentifier:@"com.cyanide.icon-size"
+                                               name:@"Icon Size"
+                                   shortDescription:@"One slider for Home Screen and Dock icon size"
+                                    longDescription:@"Resizes every Home Screen and Dock icon from 50% to 150% of stock size with a single slider, without changing grid padding. New pages use the chosen size too until respring.\n\nInstall this tweak and hit Run. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins."
+                                            version:@"1.0"
+                                             author:@"community"
+                                           category:@"Home Screen"
+                                         symbolName:@"square.grid.3x3.fill"
+                                               kind:PackageInstallKindToggle
+                                         enabledKey:kSettingsIconSizeEnabled
+                                              isNew:YES];
+        iconSize.settingsSection = kSecIconSize;
+
         Package *appSwitcherGrid = [[Package alloc] initWithIdentifier:@"com.darksword.appswitchergrid"
                                            name:@"App Switcher Grid"
                                shortDescription:@"Grid-style app switcher"
@@ -480,6 +508,8 @@ static const NSInteger kSecCylinder         = SectionCylinder;
             niceBarLite,
             sbc,
             layoutExtras,
+            statusBarGestures,
+            iconSize,
             powercuff,
 
             disableAppLibrary,

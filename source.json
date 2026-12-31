@@ -20,12 +20,12 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
-          "version": "2.0.11",
-          "buildVersion": "2000011",
-          "date": "2026-12-30",
-          "size": 8316444,
-          "downloadURL": "https://github.com/kolbicz/Cyanide-terminus/releases/download/beta-9/Cyanide-2.0.11-beta9.ipa",
-          "localizedDescription": "Cyanide Terminus Beta 9, for iOS 27.0 to 27.2.1 only: many more iPads in Experimental mode, tweaks for the iPhone 12 models on 27.0 (not confirmed yet), Hide Home Bar and Font Overwrite on iOS 27, a new look for titles and messages, and Cylinder fixes. Still an early beta: a tweak run can crash or restart your device.",
+          "version": "1.0.0",
+          "buildVersion": "1000000",
+          "date": "2026-12-31",
+          "size": 0,
+          "downloadURL": "https://github.com/kolbicz/Cyanide-terminus/releases/download/v1.0.0/Cyanide-1.0.0.ipa",
+          "localizedDescription": "New 1.0.0 version line, for iOS 27.0 to 27.2.1 only. Adds Status Bar Gestures and Icon Size tweaks, with Simplified Chinese localization. Subsequent releases increment sequentially from 1.0.0 (1.0.1, 1.0.2, ...).",
           "minOSVersion": "27.0"
         },
         {

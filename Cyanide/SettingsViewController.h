@@ -49,6 +49,8 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionLiquidGlass,
     SectionCarrierAlias,
     SectionCylinder,
+    SectionStatusBarGestures,
+    SectionIconSize,
     SectionCount,
 };
 
@@ -129,6 +131,17 @@ extern NSString * const kSettingsLayoutDockExtraLeft;
 extern NSString * const kSettingsLayoutDockExtraRight;
 extern NSString * const kSettingsLayoutHomeScalePct;
 extern NSString * const kSettingsLayoutDockScalePct;
+
+// Status Bar Gestures: double-tap / long-press shortcuts on the status bar.
+extern NSString * const kSettingsStatusBarGesturesEnabled;
+extern NSString * const kSettingsStatusBarGesturesDoubleTapAction;
+extern NSString * const kSettingsStatusBarGesturesLongPressLock;
+extern NSString * const kSettingsStatusBarGesturesZone;
+extern NSString * const kSettingsStatusBarGesturesLongPressDelayMs;
+
+// Icon Size: global Home Screen / Dock icon scale percentage.
+extern NSString * const kSettingsIconSizeEnabled;
+extern NSString * const kSettingsIconSizePct;
 
 extern NSString * const kSettingsStatBarEnabled;
 extern NSString * const kSettingsStatBarCelsius;

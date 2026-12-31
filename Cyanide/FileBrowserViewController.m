@@ -3474,13 +3474,34 @@ static const NSUInteger kFBSizeShownItems = 100;
            [self.filter stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].length > 0;
 }
 
-// Folders first, then by the chosen order (name keeps the listing's order,
-// which in app-container folders is by app name).
+// .ipa / .deb files are always listed first, regardless of the Sort By mode,
+// so sideloadable builds are easy to spot in any folder.
+static BOOL fb_is_installable_package(FBEntry *e)
+{
+    if (e.isDirectory) return NO;
+    NSString *ext = e.name.pathExtension.lowercaseString;
+    return [ext isEqualToString:@"ipa"] || [ext isEqualToString:@"deb"];
+}
+
+// Package files first, then folders first, then by the chosen order (name
+// keeps the listing's order, which in app-container folders is by app name).
 - (NSArray<FBEntry *> *)sorted:(NSArray<FBEntry *> *)entries
 {
     NSInteger sort = [NSUserDefaults.standardUserDefaults integerForKey:kFBSortKey];
-    if (sort == 0) return entries;
+    if (sort == 0) {
+        NSMutableArray<FBEntry *> *packages = [NSMutableArray array];
+        NSMutableArray<FBEntry *> *rest = [NSMutableArray array];
+        for (FBEntry *e in entries) {
+            if (fb_is_installable_package(e)) [packages addObject:e];
+            else [rest addObject:e];
+        }
+        if (!packages.count) return entries;
+        [packages addObjectsFromArray:rest];
+        return packages;
+    }
     return [entries sortedArrayUsingComparator:^NSComparisonResult(FBEntry *a, FBEntry *b) {
+        BOOL pa = fb_is_installable_package(a), pb = fb_is_installable_package(b);
+        if (pa != pb) return pa ? NSOrderedAscending : NSOrderedDescending;
         if (a.isDirectory != b.isDirectory) return a.isDirectory ? NSOrderedAscending : NSOrderedDescending;
         if (sort == 1) {
             NSComparisonResult r = [b.modified ?: NSDate.distantPast compare:a.modified ?: NSDate.distantPast];

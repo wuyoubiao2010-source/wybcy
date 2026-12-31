@@ -77,6 +77,7 @@ in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
 | --- | --- |
 | **SBCustomizer** | Custom dock, grid, app placement, and page counts |
 | **Home Layout Extras** | Extra home/dock padding and per-icon scaling |
+| **Icon Size** | One slider for Home Screen and Dock icon size (50%–150% of stock, padding unchanged) |
 
 ### SpringBoard
 
@@ -99,6 +100,7 @@ in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
 | **Zero Wake Animation** | Snap on instantly when waking |
 | **Zero Backlight Fade** | Instant lock/unlock backlight |
 | **Double-Tap to Lock** | Lock with a wallpaper double-tap |
+| **Status Bar Gestures** | Double-tap (Lock / Home / Control Center) and long-press to lock on the status bar, with a selectable tap zone |
 | **Drag Coefficient** | Custom SpringBoard animation speed multiplier |
 
 ### Status Bar

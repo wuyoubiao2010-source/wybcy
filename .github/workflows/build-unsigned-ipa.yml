@@ -1,0 +1,67 @@
+name: Build unsigned IPA
+
+# Produces an unsigned arm64e IPA that you can re-sign with your own
+# certificate (AltStore / Sideloadly / TrollStore / ldid / codesign).
+# Run manually from the Actions tab, or push to main/master / a v* tag.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned IPA (macOS)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build unsigned IPA
+        env:
+          SCHEME: Cyanide
+          CONFIG: Release
+          SDK: iphoneos
+          ARCHS: arm64e
+          IPHONEOS_DEPLOYMENT_TARGET: '17.0'
+        run: ./build.sh
+
+      - name: Verify IPA contents
+        run: |
+          IPA=$(ls -1 build/Cyanide-*.ipa | head -n 1)
+          echo "IPA=$IPA"
+          TMP="$(mktemp -d)"
+          unzip -q "$IPA" -d "$TMP"
+          APP="$TMP/Payload/Cyanide.app"
+          test -f "$APP/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          echo "CFBundleShortVersionString=$VERSION"
+          file "$APP/Cyanide"
+          echo "IPA_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-unsigned-${{ env.IPA_VERSION }}
+          path: build/Cyanide-*.ipa
+          if-no-files-found: error
+          retention-days: 90

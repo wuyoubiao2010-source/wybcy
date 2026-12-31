@@ -140,7 +140,7 @@ fi
 DISPLAY=${#TAGS[@]}
 if [ "$DISPLAY" -gt "$TAG_SLOTS" ]; then DISPLAY="$TAG_SLOTS"; fi
 
-TMP="$(mktemp -t cyanide-changelog)"
+TMP="$(mktemp "${TMPDIR:-/tmp}/cyanide-changelog.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 
 {

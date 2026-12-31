@@ -48,6 +48,8 @@
 #import "tweaks/darksword_ota.h"
 #import "tweaks/supervision.h"
 #import "tweaks/darksword_layout.h"
+#import "tweaks/statusbar_gestures.h"
+#import "tweaks/icon_size.h"
 #import "tweaks/nano_registry.h"
 #import "tweaks/killallapps.h"
 #import "tweaks/themer.h"
@@ -520,6 +522,15 @@ NSString * const kSettingsLayoutDockExtraRight  = @"LayoutDockExtraRight";
 static NSString * const kSettingsLayoutDockExtraHorizontalLegacy = @"LayoutDockExtraHorizontal";
 NSString * const kSettingsLayoutHomeScalePct    = @"LayoutHomeScalePct";
 NSString * const kSettingsLayoutDockScalePct    = @"LayoutDockScalePct";
+
+NSString * const kSettingsStatusBarGesturesEnabled          = @"StatusBarGesturesEnabled";
+NSString * const kSettingsStatusBarGesturesDoubleTapAction  = @"StatusBarGesturesDoubleTapAction";
+NSString * const kSettingsStatusBarGesturesLongPressLock    = @"StatusBarGesturesLongPressLock";
+NSString * const kSettingsStatusBarGesturesZone             = @"StatusBarGesturesZone";
+NSString * const kSettingsStatusBarGesturesLongPressDelayMs = @"StatusBarGesturesLongPressDelayMs";
+
+NSString * const kSettingsIconSizeEnabled = @"IconSizeEnabled";
+NSString * const kSettingsIconSizePct     = @"IconSizePct";
 
 static double settings_number_row_normalized_value(NSDictionary *row, double value)
 {
@@ -1176,6 +1187,18 @@ static bool settings_stop_cylinder_registered(BOOL springboardWillDie)
     return cylinder_stop_in_session();
 }
 
+static bool settings_stop_statusbar_gestures_registered(BOOL springboardWillDie)
+{
+    // The gestures live in SpringBoard memory; a respring removes them.
+    return springboardWillDie ? false : statusbar_gestures_restore_in_session();
+}
+
+static bool settings_stop_icon_size_registered(BOOL springboardWillDie)
+{
+    // A respring restores SpringBoard's native icon scale.
+    return springboardWillDie ? false : icon_size_restore_in_session();
+}
+
 // Bundle IDs from the setting: separated by commas, spaces or new lines.
 static NSArray<NSString *> *settings_autoclose_bundles(NSUserDefaults *d)
 {
@@ -1318,6 +1341,10 @@ static void settings_each_springboard_cleanup_entry(void (^block)(const Settings
         { kSettingsCarrierAliasEnabled, "Carrier Alias", NULL, settings_stop_carrieralias_registered, carrieralias_forget_remote_state, NULL, NO, NO },
         // BOTH NO: it runs in SpringBoard on its own.
         { kSettingsCylinderEnabled, "Cylinder", NULL, settings_stop_cylinder_registered, cylinder_forget_remote_state, NULL, NO, NO },
+        // BOTH NO: SpringBoard-side recognizers and icon scales, one-shot like
+        // Cylinder and Layout Extras; a respring undoes them on its own.
+        { kSettingsStatusBarGesturesEnabled, "Status Bar Gestures", NULL, settings_stop_statusbar_gestures_registered, NULL, NULL, NO, NO },
+        { kSettingsIconSizeEnabled, "Icon Size", NULL, settings_stop_icon_size_registered, NULL, NULL, NO, NO },
         { kSettingsGravityLiteEnabled, "Gravity Lite", settings_request_gravitylite_stop, settings_stop_gravitylite_registered, gravitylite_forget_remote_state, NULL, YES, YES },
         { kSettingsThemerEnabled, "Themer", settings_request_themer_stop, settings_stop_themer_registered, themer_forget_remote_state, settings_themer_running, YES, YES },
         { kSettingsSnowBoardLiteEnabled, "SnowBoard Lite", NULL, settings_stop_themer_registered, themer_forget_remote_state, NULL, YES, YES },
@@ -1683,6 +1710,8 @@ static NSSet<NSString *> *settings_springboard_oneshot_keys(void)
             kSettingsDSZeroBacklightFade,
             kSettingsDSDoubleTapToLock,
             kSettingsDSDragCoefficientEnabled,
+            kSettingsStatusBarGesturesEnabled,
+            kSettingsIconSizeEnabled,
         ]];
     });
     return keys;
@@ -1993,6 +2022,8 @@ static NSArray<NSString *> *settings_rc_backed_tweak_keys(void)
             kSettingsDSDoubleTapToLock,
             kSettingsDSDragCoefficientEnabled,
             kSettingsLayoutExtrasEnabled,
+            kSettingsStatusBarGesturesEnabled,
+            kSettingsIconSizeEnabled,
             kSettingsSBToolsWithTweaks,
         ]];
         settings_each_springboard_cleanup_entry(^(const SettingsSpringBoardTweakCleanupEntry *entry) {
@@ -10576,6 +10607,15 @@ void settings_register_defaults(void)
         kSettingsLayoutHomeScalePct:        @100,
         kSettingsLayoutDockScalePct:        @100,
 
+        kSettingsStatusBarGesturesEnabled:          @NO,
+        kSettingsStatusBarGesturesDoubleTapAction:  @(StatusBarGestureActionLock),
+        kSettingsStatusBarGesturesLongPressLock:    @NO,
+        kSettingsStatusBarGesturesZone:             @(StatusBarGestureZoneFull),
+        kSettingsStatusBarGesturesLongPressDelayMs: @600,
+
+        kSettingsIconSizeEnabled: @NO,
+        kSettingsIconSizePct:     @(kIconSizeDefaultPct),
+
         kSettingsStatBarEnabled: @NO,
         kSettingsStatBarCelsius: @NO,
         kSettingsStatBarShowNet:    @NO,
@@ -10888,6 +10928,8 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             BOOL themerEnabled = [d boolForKey:kSettingsThemerEnabled];
             BOOL snowboardLiteEnabled = [d boolForKey:kSettingsSnowBoardLiteEnabled];
             BOOL layoutExtrasEnabled = [d boolForKey:kSettingsLayoutExtrasEnabled];
+            BOOL statusBarGesturesEnabled = [d boolForKey:kSettingsStatusBarGesturesEnabled];
+            BOOL iconSizeEnabled = [d boolForKey:kSettingsIconSizeEnabled];
             BOOL stageStripEnabled = settings_stagestrip_install_allowed() && [d boolForKey:kSettingsStageStripEnabled];
             BOOL gravityLiteEnabled = [d boolForKey:kSettingsGravityLiteEnabled];
             BOOL runSBC = settings_enabled_tweak_should_run(d, kSettingsSBCEnabled, springBoardPendingOnly);
@@ -10909,6 +10951,12 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             BOOL runLayoutExtras = settings_enabled_tweak_should_run(d, kSettingsLayoutExtrasEnabled, springBoardPendingOnly);
             BOOL restoreLayoutExtras = !layoutExtrasEnabled &&
                                        settings_tweak_is_applied(kSettingsLayoutExtrasEnabled);
+            BOOL runStatusBarGestures = settings_enabled_tweak_should_run(d, kSettingsStatusBarGesturesEnabled, springBoardPendingOnly);
+            BOOL restoreStatusBarGestures = !statusBarGesturesEnabled &&
+                                            settings_tweak_is_applied(kSettingsStatusBarGesturesEnabled);
+            BOOL runIconSize = settings_enabled_tweak_should_run(d, kSettingsIconSizeEnabled, springBoardPendingOnly);
+            BOOL restoreIconSize = !iconSizeEnabled &&
+                                   settings_tweak_is_applied(kSettingsIconSizeEnabled);
             // SBCustomizer changes the grid and Dock contents. Re-run enabled
             // Layout Extras even if it was already marked applied so spacing
             // is recalculated from the final SBCustomizer state.
@@ -10941,12 +10989,14 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                  [scopedKeys isEqualToSet:[NSSet setWithObject:kSettingsPowercuffEnabled]])) {
                 relockPreviews = NO;
                 restoreLayoutExtras = NO;
+                restoreStatusBarGestures = NO;
+                restoreIconSize = NO;
                 cleanupDisabledSpringBoardTweaks = NO;
                 undoDarkTweaks = NO;
                 forceSpringBoardRefresh = NO;
                 if (runCarPlaySiri) resetPowercuff = NO;
             }
-            BOOL needsSpringBoardWork = runSBTools || runSBC || runDarkTweaks || runStatBar || runNSBar || runNiceBarLite || runAxonLite || runGravityLite || runLayoutExtras || restoreLayoutExtras || runAppSwitcherGrid || runFloatingDock || runLockedPreviews || relockPreviews || runAutoClose || runCylinder || runCarrierAlias || runThemer || runSnowBoardLite || runLiveWP || runStageStrip || runFastLockXLite || runQuickLoader || runRepoTweaks || cleanupDisabledSpringBoardTweaks || undoDarkTweaks;
+            BOOL needsSpringBoardWork = runSBTools || runSBC || runDarkTweaks || runStatBar || runNSBar || runNiceBarLite || runAxonLite || runGravityLite || runLayoutExtras || restoreLayoutExtras || runStatusBarGestures || restoreStatusBarGestures || runIconSize || restoreIconSize || runAppSwitcherGrid || runFloatingDock || runLockedPreviews || relockPreviews || runAutoClose || runCylinder || runCarrierAlias || runThemer || runSnowBoardLite || runLiveWP || runStageStrip || runFastLockXLite || runQuickLoader || runRepoTweaks || cleanupDisabledSpringBoardTweaks || undoDarkTweaks;
             BOOL needsSpringBoard = needsSpringBoardWork || forceSpringBoardRefresh;
             if (oneConnection && needsSpringBoard && runPowercuff && !settings_tweak_needs_apply(kSettingsPowercuffEnabled)) {
                 runPowercuff = NO;   // a full run; it's still in effect
@@ -10976,6 +11026,8 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (runDarkTweaks) total++;
             if (runLayoutExtras) total++;
             if (restoreLayoutExtras) total++;
+            if (runStatusBarGestures || restoreStatusBarGestures) total++;
+            if (runIconSize || restoreIconSize) total++;
             if (runThemer) total++;
             if (runSnowBoardLite) total++;
             if (runSBTools) total++;
@@ -11005,6 +11057,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (runSBC) [enabledTweaks addObject:@"layout"];
             if (runLayoutExtras) [enabledTweaks addObject:@"extras"];
             if (restoreLayoutExtras) [enabledTweaks addObject:@"extras-restore"];
+            if (runStatusBarGestures) [enabledTweaks addObject:@"statusbar-gestures"];
+            if (restoreStatusBarGestures) [enabledTweaks addObject:@"statusbar-gestures-restore"];
+            if (runIconSize) [enabledTweaks addObject:[NSString stringWithFormat:@"iconsize(%ld%%)", (long)[d integerForKey:kSettingsIconSizePct]]];
+            if (restoreIconSize) [enabledTweaks addObject:@"iconsize-restore"];
             if (runStatBar) [enabledTweaks addObject:@"statbar"];
             if (runNSBar) [enabledTweaks addObject:@"nsbar"];
             if (runNiceBarLite) [enabledTweaks addObject:@"nicebar"];
@@ -12046,6 +12102,59 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                                  ok ? "[OK]" : "[WARN]",
                                  ok ? "returned to stock layout" : "did not complete cleanly");
                         if (!ok) [runWarnings addObject:@"Home Layout Extras restore"];
+                    }
+
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
+                    if (runStatusBarGestures || restoreStatusBarGestures) {
+                        settings_progress(&step, total, runStatusBarGestures
+                            ? "Installing Status Bar Gestures" : "Removing Status Bar Gestures");
+                        bool ok = false;
+                        if (runStatusBarGestures) {
+                            StatusBarGesturesConfig cfg = {0};
+                            cfg.doubleTapAction = (int)[d integerForKey:kSettingsStatusBarGesturesDoubleTapAction];
+                            cfg.longPressLock = [d boolForKey:kSettingsStatusBarGesturesLongPressLock];
+                            cfg.zone = (int)[d integerForKey:kSettingsStatusBarGesturesZone];
+                            cfg.longPressDelayMs = (int)[d integerForKey:kSettingsStatusBarGesturesLongPressDelayMs];
+                            ok = statusbar_gestures_apply_in_session(cfg);
+                            settings_mark_tweak_applied(kSettingsStatusBarGesturesEnabled, ok);
+                        } else {
+                            ok = statusbar_gestures_restore_in_session();
+                            if (ok) settings_mark_tweak_applied(kSettingsStatusBarGesturesEnabled, NO);
+                        }
+                        printf("[SETTINGS] Status Bar Gestures result=%d\n", ok);
+                        log_user("%s Status Bar Gestures %s.\n",
+                                 ok ? "[OK]" : "[WARN]",
+                                 ok ? (runStatusBarGestures ? "installed" : "removed")
+                                    : "did not apply cleanly");
+                        if (!ok) [runWarnings addObject:@"Status Bar Gestures"];
+                    }
+
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
+                    // Applied after Layout Extras so the final icon scale is
+                    // the one the user picked here.
+                    if (runIconSize || restoreIconSize) {
+                        settings_progress(&step, total, runIconSize
+                            ? "Applying Icon Size" : "Restoring stock Icon Size");
+                        bool ok = runIconSize
+                            ? icon_size_apply_in_session((int)[d integerForKey:kSettingsIconSizePct])
+                            : icon_size_restore_in_session();
+                        if (runIconSize) {
+                            settings_mark_tweak_applied(kSettingsIconSizeEnabled, ok);
+                        } else if (ok) {
+                            settings_mark_tweak_applied(kSettingsIconSizeEnabled, NO);
+                        }
+                        printf("[SETTINGS] Icon Size result=%d\n", ok);
+                        log_user("%s Icon Size %s.\n",
+                                 ok ? "[OK]" : "[WARN]",
+                                 ok ? (runIconSize ? "applied" : "restored")
+                                    : "did not apply cleanly");
+                        if (!ok) [runWarnings addObject:@"Icon Size"];
                     }
 
                     if ((sessionLost = settings_run_session_lost_locked())) {
@@ -17522,6 +17631,35 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     ];
 }
 
+- (NSArray<NSDictionary *> *)statusBarGesturesRows
+{
+    return @[
+        @{ @"kind": @"number", @"key": kSettingsStatusBarGesturesDoubleTapAction,
+           @"title": @"Double-tap action", @"min": @0, @"max": @3, @"step": @1,
+           @"default": @(StatusBarGestureActionLock),
+           @"subtitle": @"0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center." },
+        @{ @"kind": @"toggle", @"key": kSettingsStatusBarGesturesLongPressLock,
+           @"title": @"Long-press to lock",
+           @"subtitle": @"Hold in the selected status bar zone to lock." },
+        @{ @"kind": @"number", @"key": kSettingsStatusBarGesturesZone,
+           @"title": @"Tap zone", @"min": @0, @"max": @2, @"step": @1,
+           @"default": @(StatusBarGestureZoneFull),
+           @"subtitle": @"0 = full status bar, 1 = left third, 2 = right third." },
+        @{ @"kind": @"number", @"key": kSettingsStatusBarGesturesLongPressDelayMs,
+           @"title": @"Long-press delay", @"min": @300, @"max": @1200, @"step": @100,
+           @"unit": @"ms", @"default": @600 },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)iconSizeRows
+{
+    return @[
+        @{ @"kind": @"slider", @"key": kSettingsIconSizePct,
+           @"title": @"Icon size", @"min": @(kIconSizeMinPct), @"max": @(kIconSizeMaxPct),
+           @"step": @1, @"unit": @"%", @"default": @(kIconSizeDefaultPct) },
+    ];
+}
+
 - (NSArray<NSDictionary *> *)statbarRows
 {
     return @[
@@ -18106,6 +18244,20 @@ static const NSInteger kPasscodePreviewRow = 1;
                                                                     (long)[d integerForKey:kSettingsLayoutDockExtraRight]]}];
         [out addObject:@{@"title": @"Home scale %",     @"value": [@([d integerForKey:kSettingsLayoutHomeScalePct]) stringValue]}];
         [out addObject:@{@"title": @"Dock scale %",     @"value": [@([d integerForKey:kSettingsLayoutDockScalePct]) stringValue]}];
+    } else if (section == SectionStatusBarGestures) {
+        static NSString * const actionNames[] = { @"Off", @"Lock", @"Home Screen", @"Control Center" };
+        NSInteger action = [d integerForKey:kSettingsStatusBarGesturesDoubleTapAction];
+        if (action < 0 || action > 3) action = 0;
+        [out addObject:@{@"title": @"Double-tap", @"value": actionNames[action]}];
+        [out addObject:@{@"title": @"Long-press to lock",
+                         @"value": [d boolForKey:kSettingsStatusBarGesturesLongPressLock] ? @"On" : @"Off"}];
+        static NSString * const zoneNames[] = { @"Full", @"Left", @"Right" };
+        NSInteger zone = [d integerForKey:kSettingsStatusBarGesturesZone];
+        if (zone < 0 || zone > 2) zone = 0;
+        [out addObject:@{@"title": @"Tap zone", @"value": zoneNames[zone]}];
+    } else if (section == SectionIconSize) {
+        [out addObject:@{@"title": @"Icon size",
+                         @"value": [NSString stringWithFormat:@"%ld%%", (long)[d integerForKey:kSettingsIconSizePct]]}];
     } else if (section == SectionStatBar) {
         [out addObject:@{@"title": @"Celsius",             @"value": [d boolForKey:kSettingsStatBarCelsius]    ? @"On" : @"Off"}];
         [out addObject:@{@"title": @"Show CPU %",          @"value": [d boolForKey:kSettingsStatBarShowCPU]    ? @"On" : @"Off"}];
@@ -18216,6 +18368,8 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
         case SectionCarrierAlias: return self.carrierAliasRows;
         case SectionCylinder: return self.cylinderRows;
+        case SectionStatusBarGestures: return self.statusBarGesturesRows;
+        case SectionIconSize: return self.iconSizeRows;
         case SectionLiveWP: return self.liveWPRows;
         case SectionQuickLoader: return self.quickLoaderRows;
         case SectionRepoTweaks: return self.repoTweaksRows;
@@ -18255,6 +18409,8 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Powercuff",          @"icon": @"bolt.slash.fill",                     @"color": [UIColor systemOrangeColor], @"section": @(SectionPowercuff) },
         @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
         @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
+        @{ @"title": @"Status Bar Gestures", @"icon": @"hand.tap.fill",                      @"color": [UIColor systemCyanColor],   @"section": @(SectionStatusBarGestures) },
+        @{ @"title": @"Icon Size",          @"icon": @"square.grid.3x3.fill",                @"color": [UIColor systemTealColor],   @"section": @(SectionIconSize) },
     ];
 }
 
@@ -18567,6 +18723,12 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
             return CyanideLocalized(@"Adds extra padding and icon scaling on top of the stock home/dock layout. New apps and pages use it too. Icons keep their proportions; padding moves them closer together, so with a lot of padding also lower the icon scale. Widgets keep their size. Hit Run to apply; values aren't persisted across respring.");
         }
         return CyanideLocalized(@"Adds extra padding and per-icon scaling on top of the stock home/dock layout. Defaults are zero padding and 100% scale (no change). Toggle Enable on and hit Run to apply; values aren't persisted across respring.");
+    }
+    if (s == SectionStatusBarGestures) {
+        return CyanideLocalized(@"Adds double-tap and long-press shortcuts to the status bar. Choose an action for double-tap (0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center), optionally enable long-press to lock, and pick which part of the status bar responds. Install this tweak and hit Run; a respring removes the gestures. Actions are dispatched to SpringBoard's own methods, so availability depends on your iOS build; check the log if an action is skipped.");
+    }
+    if (s == SectionIconSize) {
+        return CyanideLocalized(@"Resizes all Home Screen and Dock icons with one slider, from 50% to 150% of the stock size. Padding is left untouched. Install this tweak and hit Run; newly added pages use the size too until you respring. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins.");
     }
     if (s == SectionCylinder) {
         return @"Pages move in 3D while you swipe between them.\n\n"

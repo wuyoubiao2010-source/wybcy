@@ -7490,6 +7490,40 @@ The effects are from Cylinder by Reed Weichler and Ryan Nair (MIT License), by t
 运行结束前，请保持 Cyanide 打开且屏幕点亮。效果仅在内存中生效，注销后会失效，直到下次运行 Cyanide。
 
 这些效果来自 Reed Weichler 和 Ryan Nair 的 Cylinder（MIT 许可证），各效果的作者见列表。根据滚动位置播放效果是 ossieandco 的创意 (lara-f2)。</string>
+		<key>Status Bar Gestures</key>
+		<string>状态栏快捷手势</string>
+		<key>Icon Size</key>
+		<string>桌面图标大小</string>
+		<key>Double-tap</key>
+		<string>双击</string>
+		<key>Double-tap action</key>
+		<string>双击动作</string>
+		<key>0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center.</key>
+		<string>0 = 关闭，1 = 锁屏，2 = 返回主屏幕，3 = 控制中心。</string>
+		<key>Long-press to lock</key>
+		<string>长按锁屏</string>
+		<key>Hold in the selected status bar zone to lock.</key>
+		<string>在所选状态栏区域长按即可锁屏。</string>
+		<key>Tap zone</key>
+		<string>触发区域</string>
+		<key>0 = full status bar, 1 = left third, 2 = right third.</key>
+		<string>0 = 整条状态栏，1 = 左侧三分之一，2 = 右侧三分之一。</string>
+		<key>Long-press delay</key>
+		<string>长按触发延时</string>
+		<key>Icon size</key>
+		<string>图标大小</string>
+		<key>Lock</key>
+		<string>锁屏</string>
+		<key>Control Center</key>
+		<string>控制中心</string>
+		<key>Left</key>
+		<string>左侧</string>
+		<key>Right</key>
+		<string>右侧</string>
+		<key>Adds double-tap and long-press shortcuts to the status bar. Choose an action for double-tap (0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center), optionally enable long-press to lock, and pick which part of the status bar responds. Install this tweak and hit Run; a respring removes the gestures. Actions are dispatched to SpringBoard's own methods, so availability depends on your iOS build; check the log if an action is skipped.</key>
+		<string>为状态栏添加双击和长按快捷操作。可设置双击动作（0 = 关闭，1 = 锁屏，2 = 返回主屏幕，3 = 控制中心），可选开启长按锁屏，并选择状态栏的响应区域。安装此插件后点击“运行”生效；注销后手势会移除。动作通过调用 SpringBoard 自身的方法实现，具体可用性取决于 iOS 版本；若某动作被跳过，请查看日志。</string>
+		<key>Resizes all Home Screen and Dock icons with one slider, from 50% to 150% of the stock size. Padding is left untouched. Install this tweak and hit Run; newly added pages use the size too until you respring. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins.</key>
+		<string>用一个滑块统一调节主屏幕与程序坞的所有图标大小，范围为默认尺寸的 50% 至 150%，且不改变间距。安装此插件后点击“运行”生效；注销前新增的页面也会沿用该尺寸。“桌面图标大小”与“Home Layout Extras”共用同一图标缩放设置，请只启用其中一个——以最后应用的为准。</string>
 	</dict>
 </dict>
 </plist>
