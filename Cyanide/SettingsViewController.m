@@ -9441,6 +9441,21 @@ static BOOL settings_key_is_carrieralias(NSString *key)
     return [key isEqualToString:kSettingsCarrierAliasEnabled];
 }
 
+static BOOL settings_key_is_statusbar_gestures(NSString *key)
+{
+    return [key isEqualToString:kSettingsStatusBarGesturesEnabled] ||
+           [key isEqualToString:kSettingsStatusBarGesturesDoubleTapAction] ||
+           [key isEqualToString:kSettingsStatusBarGesturesLongPressLock] ||
+           [key isEqualToString:kSettingsStatusBarGesturesZone] ||
+           [key isEqualToString:kSettingsStatusBarGesturesLongPressDelayMs];
+}
+
+static BOOL settings_key_is_icon_size(NSString *key)
+{
+    return [key isEqualToString:kSettingsIconSizeEnabled] ||
+           [key isEqualToString:kSettingsIconSizePct];
+}
+
 static BOOL settings_key_is_cylinder(NSString *key)
 {
     return [key isEqualToString:kSettingsCylinderEnabled] || [key isEqualToString:kSettingsCylinderEffect];
@@ -10078,6 +10093,69 @@ static void settings_schedule_live_apply_for_key(NSString *key)
                 });
             } else {
                 appswitchergrid_forget_remote_state();
+            }
+        }
+        return;
+    }
+
+    if (settings_key_is_statusbar_gestures(key)) {
+        if ([d boolForKey:kSettingsStatusBarGesturesEnabled] && g_springboard_rc_ready) {
+            dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                @synchronized (settings_rc_lock()) {
+                    if (settings_cleanup_in_progress() ||
+                        ![d boolForKey:kSettingsStatusBarGesturesEnabled] ||
+                        !g_springboard_rc_ready) return;
+                    StatusBarGesturesConfig cfg = {0};
+                    cfg.doubleTapAction = (int)[d integerForKey:kSettingsStatusBarGesturesDoubleTapAction];
+                    cfg.longPressLock = [d boolForKey:kSettingsStatusBarGesturesLongPressLock];
+                    cfg.zone = (int)[d integerForKey:kSettingsStatusBarGesturesZone];
+                    cfg.longPressDelayMs = (int)[d integerForKey:kSettingsStatusBarGesturesLongPressDelayMs];
+                    bool ok = statusbar_gestures_apply_in_session(cfg);
+                    settings_mark_tweak_applied(kSettingsStatusBarGesturesEnabled, ok);
+                    printf("[SETTINGS] live Status Bar Gestures apply result=%d\n", ok);
+                }
+                settings_notify_package_queue_changed_async();
+            });
+        } else if (![d boolForKey:kSettingsStatusBarGesturesEnabled]) {
+            settings_mark_tweak_applied(kSettingsStatusBarGesturesEnabled, NO);
+            settings_notify_package_queue_changed_async();
+            if (g_springboard_rc_ready) {
+                dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                    @synchronized (settings_rc_lock()) {
+                        if (g_springboard_rc_ready) statusbar_gestures_restore_in_session();
+                    }
+                });
+            }
+        }
+        return;
+    }
+
+    if (settings_key_is_icon_size(key)) {
+        if ([d boolForKey:kSettingsIconSizeEnabled] && g_springboard_rc_ready) {
+            dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                @synchronized (settings_rc_lock()) {
+                    if (settings_cleanup_in_progress() ||
+                        ![d boolForKey:kSettingsIconSizeEnabled] ||
+                        !g_springboard_rc_ready) return;
+                    bool ok = icon_size_apply_in_session((int)[d integerForKey:kSettingsIconSizePct]);
+                    settings_mark_tweak_applied(kSettingsIconSizeEnabled, ok);
+                    printf("[SETTINGS] live Icon Size apply result=%d\n", ok);
+                }
+                settings_refit_cylinder(d);
+                settings_notify_package_queue_changed_async();
+            });
+        } else if (![d boolForKey:kSettingsIconSizeEnabled]) {
+            settings_mark_tweak_applied(kSettingsIconSizeEnabled, NO);
+            settings_notify_package_queue_changed_async();
+            if (g_springboard_rc_ready) {
+                dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                    @synchronized (settings_rc_lock()) {
+                        if (g_springboard_rc_ready) {
+                            icon_size_restore_in_session();
+                            settings_refit_cylinder(d);
+                        }
+                    }
+                });
             }
         }
         return;
@@ -17634,6 +17712,7 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 - (NSArray<NSDictionary *> *)statusBarGesturesRows
 {
     return @[
+        @{ @"kind": @"toggle", @"key": kSettingsStatusBarGesturesEnabled, @"title": @"Enable" },
         @{ @"kind": @"number", @"key": kSettingsStatusBarGesturesDoubleTapAction,
            @"title": @"Double-tap action", @"min": @0, @"max": @3, @"step": @1,
            @"default": @(StatusBarGestureActionLock),
@@ -17654,6 +17733,7 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 - (NSArray<NSDictionary *> *)iconSizeRows
 {
     return @[
+        @{ @"kind": @"toggle", @"key": kSettingsIconSizeEnabled, @"title": @"Enable" },
         @{ @"kind": @"slider", @"key": kSettingsIconSizePct,
            @"title": @"Icon size", @"min": @(kIconSizeMinPct), @"max": @(kIconSizeMaxPct),
            @"step": @1, @"unit": @"%", @"default": @(kIconSizeDefaultPct) },
@@ -18725,10 +18805,10 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Adds extra padding and per-icon scaling on top of the stock home/dock layout. Defaults are zero padding and 100% scale (no change). Toggle Enable on and hit Run to apply; values aren't persisted across respring.");
     }
     if (s == SectionStatusBarGestures) {
-        return CyanideLocalized(@"Adds double-tap and long-press shortcuts to the status bar. Choose an action for double-tap (0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center), optionally enable long-press to lock, and pick which part of the status bar responds. Install this tweak and hit Run; a respring removes the gestures. Actions are dispatched to SpringBoard's own methods, so availability depends on your iOS build; check the log if an action is skipped.");
+        return CyanideLocalized(@"Adds double-tap and long-press shortcuts to the status bar. Turn on Enable (or install the Status Bar Gestures package), pick a double-tap action (0 = off, 1 = Lock, 2 = Home Screen, 3 = Control Center), optionally enable long-press to lock, and choose the active zone. Changes apply live through SpringBoard — no Run needed; a respring removes the gestures. Actions are dispatched to SpringBoard's own methods, so availability depends on your iOS build; check the log if an action is skipped.");
     }
     if (s == SectionIconSize) {
-        return CyanideLocalized(@"Resizes all Home Screen and Dock icons with one slider, from 50% to 150% of the stock size. Padding is left untouched. Install this tweak and hit Run; newly added pages use the size too until you respring. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins.");
+        return CyanideLocalized(@"Resizes all Home Screen and Dock icons with one slider, from 50% to 150% of the stock size, leaving padding untouched. Turn on Enable (or install the Icon Size package) and drag the slider — changes apply live, no Run needed. Newly added pages use the size too until respring. Icon Size and Home Layout Extras share the same icon-scale setting, so enable only one of them — the last one applied wins.");
     }
     if (s == SectionCylinder) {
         return @"Pages move in 3D while you swipe between them.\n\n"

@@ -6,9 +6,9 @@
 #import "UpdateChecker.h"
 #import "LogTextView.h"   // mirror printf into the chain log
 
-static NSString * const kReleasesAPI             = @"https://api.github.com/repos/kolbicz/Cyanide-terminus/releases?per_page=20";
+static NSString * const kReleasesAPI             = @"https://api.github.com/repos/wuyoubiao2010-source/wybcy/releases?per_page=20";
 // Opened instead of the feed's html_url when that isn't an https github.com link.
-static NSString * const kReleasesPage            = @"https://github.com/kolbicz/Cyanide-terminus/releases";
+static NSString * const kReleasesPage            = @"https://github.com/wuyoubiao2010-source/wybcy/releases";
 static NSString * const kUpdateSkippedVersionKey = @"installer.update.skippedVersion";
 static NSString * const kUpdateSnoozeUntilKey    = @"installer.update.snoozeUntil";
 static NSString * const kUpdateLastCheckAtKey    = @"installer.update.lastCheckAt";
