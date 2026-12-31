@@ -18053,7 +18053,7 @@ static const NSInteger kPasscodePreviewRow = 1;
     jinsb_engine_start(^(BOOL ok, NSString *message) {
         __strong typeof(weakSelf) me = weakSelf; if (!me) return;
         [me dismissViewControllerAnimated:YES completion:^{
-            UIAlertController *a = [UIAlertController alertControllerWithTitle:ok ? @"jinsb engine started" : @"jinsb engine not started"
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:(ok ? @"jinsb engine started" : @"jinsb engine not started")
                 message:message preferredStyle:UIAlertControllerStyleAlert];
             [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
             [me presentViewController:a animated:YES completion:nil];
