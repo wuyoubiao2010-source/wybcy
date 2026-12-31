@@ -382,7 +382,14 @@ static bool nbl_read_net_totals(uint64_t *ibytes, uint64_t *obytes)
         if (!ifa->ifa_addr || !ifa->ifa_data || !ifa->ifa_name) continue;
         if (ifa->ifa_addr->sa_family != AF_LINK) continue;
         if ((ifa->ifa_flags & IFF_LOOPBACK) != 0) continue;
-        if (strncmp(ifa->ifa_name, "lo", 2) == 0) continue;
+        // Same filter list as jinsb's NetHUD: loopback, tunnels (traffic is
+        // already counted on the interface below them), peer-to-peer Wi-Fi
+        // and IPsec must not be added on top or speeds are double counted.
+        if (strncmp(ifa->ifa_name, "lo", 2) == 0 ||
+            strncmp(ifa->ifa_name, "utun", 4) == 0 ||
+            strncmp(ifa->ifa_name, "awdl", 4) == 0 ||
+            strncmp(ifa->ifa_name, "llw", 3) == 0 ||
+            strncmp(ifa->ifa_name, "ipsec", 5) == 0) continue;
         const struct if_data *data = (const struct if_data *)ifa->ifa_data;
         *ibytes += (uint64_t)data->ifi_ibytes;
         *obytes += (uint64_t)data->ifi_obytes;
@@ -426,13 +433,19 @@ static void nbl_prepare_tick_metrics(void)
     havePrev = true;
 }
 
+// Value formatter adapted from jinsb's NetHUD: at most six characters,
+// full unit (B / KB / MB / GB), e.g. 0B, 999B, 1.0KB, 12KB, 999KB, 1.0MB.
 static NSString *nbl_format_speed(double kbValue)
 {
     if (!isfinite(kbValue) || kbValue < 0.0) kbValue = 0.0;
-    if (kbValue < 999.5) return [NSString stringWithFormat:@"%lldK", (long long)llround(kbValue)];
-    double mbValue = kbValue / 1024.0;
-    if (mbValue < 10.0) return [NSString stringWithFormat:@"%.1fM", mbValue];
-    return [NSString stringWithFormat:@"%.0fM", mbValue];
+    double bytes = kbValue * 1024.0;
+    if (bytes < 1000.0) return [NSString stringWithFormat:@"%.0fB", bytes];
+    static const char *const kUnits[] = { "KB", "MB", "GB", "TB" };
+    int unit = 0;
+    double v = bytes / 1024.0;
+    while (v >= 999.5 && unit < 3) { v /= 1024.0; unit++; }
+    if (v < 9.95) return [NSString stringWithFormat:@"%.1f%s", v, kUnits[unit]];
+    return [NSString stringWithFormat:@"%.0f%s", v, kUnits[unit]];
 }
 
 NSString *nicebarlite_format_traffic_bytes(uint64_t bytes)
@@ -1376,14 +1389,13 @@ bool nicebarlite_apply_in_session(NiceBarLiteConfig config)
     gNBLApplyTick++;
     uint32_t oldSettleUS = r_settle_us(0);
     if (config.systemClockSeconds) {
-        // No floating window at all when the system clock label is found and
-        // updated. If it cannot be located, fall through to the normal overlay
-        // mode instead of leaving the user with neither seconds nor a readout.
-        if (statusbar_clock_seconds_apply_in_session(true)) {
-            nbl_remove_overlay_window();
-            r_settle_us(oldSettleUS);
-            return true;
-        }
+        // Rewrite the stock clock with seconds (jinsb's 2nd approach) and KEEP
+        // rendering the other NiceBar Lite slots, so seconds and network speed
+        // / battery etc. are visible at the same time (jinsb's NetHUD style).
+        // The time slot itself is skipped below so no second clock appears.
+        // If the clock label cannot be located the normal overlay mode still
+        // renders everything (including the time) as a fallback.
+        statusbar_clock_seconds_apply_in_session(true);
     }
     uint32_t updateMask = config.updateMask;
     BOOL updateAll = (updateMask == 0);
@@ -1420,6 +1432,12 @@ bool nicebarlite_apply_in_session(NiceBarLiteConfig config)
                          nbl_slot_name(i),
                          updateMask);
             }
+            continue;
+        }
+        if (config.systemClockSeconds &&
+            config.slots[i].kind == NiceBarLiteContentTimeFormat) {
+            texts[i] = nil;
+            hidden[i] = YES;
             continue;
         }
         uint64_t textStartUs = nbl_now_us();

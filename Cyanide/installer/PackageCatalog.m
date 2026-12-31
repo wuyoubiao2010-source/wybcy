@@ -190,7 +190,7 @@ static const NSInteger kSecIconSize          = SectionIconSize;
         Package *niceBarLite = [[Package alloc] initWithIdentifier:@"com.darksword.nicebarlite"
                                            name:@"NiceBar Lite"
                                shortDescription:@"NiceBar-style status labels"
-                                longDescription:@"Can rewrite the stock status-bar clock directly to HH:mm:ss with no floating window, or place configurable text labels around the status bar. Slots can show custom text, date/time formats, and system values such as battery, memory, network speed, uptime, IP address, disk space, thermal state, and traffic counters.\n\nPorted from d1y/cyanide-ios."
+                                longDescription:@"Rewrites the stock status-bar clock directly to HH:mm:ss while other configured slots (network speed, battery, weather, ...) keep showing beside it; only the time slot is hidden in seconds mode. Or use it as status-bar labels for custom text, date/time formats, and system values such as battery, memory, network speed, uptime, IP address, disk space, thermal state, and traffic counters. Clock and network-speed refresh follow 34306/jinsb (2nd / NetHUD) for lower SpringBoard load.\n\nPorted from d1y/cyanide-ios."
                                         version:version
                                          author:@"d1y"
                                        category:@"Status Bar"

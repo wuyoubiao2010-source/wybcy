@@ -4631,6 +4631,29 @@ static bool settings_apply_nicebarlite_from_defaults_locked(NSUserDefaults *d)
     return nicebarlite_apply_in_session(settings_nicebar_config_from_defaults(d));
 }
 
+// Slots that read live counters and therefore want a one-second refresh even
+// while the heavier NiceBar Lite apply is throttled in seconds mode.
+static uint32_t settings_nicebar_live_slot_mask(NSUserDefaults *d)
+{
+    uint32_t mask = 0;
+    for (NSInteger i = 0; i < NiceBarLiteSlotCount; i++) {
+        NSInteger kind = [d integerForKey:settings_nicebar_key(kSettingsNiceBarLiteSlotKindPrefix, i)];
+        NSInteger item = [d integerForKey:settings_nicebar_key(kSettingsNiceBarLiteSlotSystemPrefix, i)];
+        if (kind == NiceBarLiteContentSystem && item == NiceBarLiteSystemNetworkSpeed) {
+            mask |= (1u << i);
+        }
+    }
+    return mask;
+}
+
+static bool settings_apply_nicebarlite_mask_locked(NSUserDefaults *d, uint32_t mask)
+{
+    if (![d boolForKey:kSettingsNiceBarLiteEnabled]) return false;
+    NiceBarLiteConfig cfg = settings_nicebar_config_from_defaults(d);
+    if (mask != 0) cfg.updateMask = mask;
+    return nicebarlite_apply_in_session(cfg);
+}
+
 static void settings_nicebar_schedule_apply_after_weather_update(void)
 {
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
@@ -6858,6 +6881,19 @@ static void settings_start_nicebarlite_live_loop(void)
                 }
 
                 if (!dueForFullApply) {
+                    // In seconds mode the full apply is throttled to every
+                    // third tick; keep the network-speed slot (if configured)
+                    // live once a second with a slot-masked apply, which only
+                    // touches that label when its text actually changed.
+                    uint32_t liveMask = settings_nicebar_live_slot_mask(d);
+                    if (liveMask != 0) {
+                        @synchronized (settings_rc_lock()) {
+                            if (settings_cleanup_in_progress() ||
+                                ![d boolForKey:kSettingsNiceBarLiteEnabled] ||
+                                !g_springboard_rc_ready) break;
+                            settings_apply_nicebarlite_mask_locked(d, liveMask);
+                        }
+                    }
                     settings_live_loop_sleep_interruptible(0,
                         intervalUS,
                         &g_nicebarlite_live_stop_requested);
@@ -17813,7 +17849,7 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"toggle",
            @"key": kSettingsNiceBarLiteSystemClockSeconds,
            @"title": @"System clock with seconds",
-           @"subtitle": @"Rewrites the stock status-bar clock to HH:mm:ss with no floating window." },
+           @"subtitle": @"Rewrites the stock status-bar clock to HH:mm:ss; other slots such as network speed still show." },
         @{ @"kind": @"nicebar-grid" },
         @{ @"kind": @"info",
            @"title": @"Layout",
@@ -18976,7 +19012,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Network speed overlay ported from d1y/cyanide-ios. When enabled, NSBar keeps a SpringBoard RemoteCall session open and refreshes roughly once per second.");
     }
     if (s == SectionNiceBarLite) {
-        return CyanideLocalized(@"Turn on \"System clock with seconds\" to rewrite the stock status-bar clock directly to HH:mm:ss without creating any floating window — a respring restores the stock clock. If the clock label cannot be located on your iOS build, Cyanide automatically falls back to the normal overlay mode and logs one [CLOCKSEC][DIAG] view-tree dump. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
+        return CyanideLocalized(@"Turn on \"System clock with seconds\" to rewrite the stock status-bar clock directly to HH:mm:ss — like jinsb's clock tweak — while NiceBar Lite keeps showing its other slots (network speed, battery, weather, ...) so seconds and the readout live together; only the time slot is hidden to avoid a second clock. A respring restores the stock clock. If the clock label cannot be located on your iOS build, Cyanide falls back to the normal overlay mode and logs one [CLOCKSEC][DIAG] view-tree dump. With that switch off, tap a box to choose what each slot shows; NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.");
     }
     if (s == SectionAxonLite) {
         return CyanideLocalized(@"RemoteCall-only Axon port. It uses a live app-side loop rather than substrate hooks, so it lasts for the active Cyanide SpringBoard session.");

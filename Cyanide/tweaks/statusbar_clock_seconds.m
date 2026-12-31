@@ -30,6 +30,7 @@
 #import <stdlib.h>
 #import <string.h>
 #import <time.h>
+#import <Foundation/Foundation.h>
 
 // Hard cap on remote calls per lookup. Keeps a worst-case lookup well under
 // a couple of seconds so SpringBoard's main thread can never be starved.
@@ -64,7 +65,11 @@ static bool gSCSLookupFailed = false;
 static bool gSCSActive = false;
 static bool gSCSQuiet = false;
 static time_t gSCSLastRefreshTime = 0;
-static uint64_t gSCSLastRebindMs = 0;
+static char gSCSLastWritten[64];
+static time_t gSCSLastMinuteRescan = -1;
+static int gSCSMinuteRescanCount = 0;
+static uint64_t gSCSLastRescanMs = 0;
+static char gSCSSeparator = ':';
 static int gSCSBudget = kSCSLookupBudget;
 
 static bool scs_spend(void)
@@ -79,24 +84,25 @@ static uint64_t scs_now_ms(void)
     return (uint64_t)ts.tv_sec * 1000ull + (uint64_t)ts.tv_nsec / 1000000ull;
 }
 
-// A clock label carries one colon (or two once we wrote seconds), at least two
-// digits and is short. Accept any non-control characters around it: iOS 27 may
-// use narrow spaces or locale-specific AM/PM markers.
+// Ported from jinsb's 2nd tweak (34306/jinsb, GPL-3.0): a status-bar string
+// is a clock only when the WHOLE text is a time, optionally wrapped in a short
+// locale prefix/suffix (上午, PM, ...). This accepts both ':' and '.' separators
+// and an optional seconds field, while rejecting speed strings like
+// "1.25MB/s" that a looser digits+colon check could mistake for a clock.
 static bool scs_looks_like_clock(const char *s, bool allowSeconds)
 {
+    (void)allowSeconds;
     if (!s || !s[0]) return false;
-    size_t len = strlen(s);
-    if (len < 4 || len > 24) return false;
-    int colons = 0;
-    int digits = 0;
-    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
-        unsigned char c = *p;
-        if (c < 0x20) return false;
-        if (c == ':') colons++;
-        else if (c >= '0' && c <= '9') digits++;
-    }
-    if (colons != 1 && !(allowSeconds && colons == 2)) return false;
-    return digits >= 2 && digits <= 6;
+    static NSRegularExpression *re;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        re = [NSRegularExpression regularExpressionWithPattern:
+              @"^[\\p{L}.\\p{Z}]{0,8}\\d{1,2}[:.]\\d{2}([:.]\\d{2})?[\\p{L}.\\p{Z}]{0,8}$"
+                                                       options:0 error:nil];
+    });
+    NSString *str = [NSString stringWithUTF8String:s];
+    if (!re || str.length < 4) return false;
+    return [re numberOfMatchesInString:str options:0 range:NSMakeRange(0, str.length)] > 0;
 }
 
 static bool scs_read_nsstring_text(uint64_t str, char *out, size_t outLen)
@@ -466,6 +472,13 @@ static bool scs_find_clock_candidates(void)
 
 static void scs_parse_ampm(const char *text)
 {
+    gSCSSeparator = ':';
+    const char *colon = strchr(text, ':');
+    const char *dot = strchr(text, '.');
+    if (!colon && dot && dot > text && dot[1] >= '0' && dot[1] <= '9' &&
+        dot[-1] >= '0' && dot[-1] <= '9') {
+        gSCSSeparator = '.';
+    }
     const char *am = strstr(text, "AM");
     const char *pm = strstr(text, "PM");
     const char *amLo = strstr(text, "am");
@@ -502,6 +515,7 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
     int hour = tmLocal.tm_hour;
     int minute = tmLocal.tm_min;
     int second = tmLocal.tm_sec;
+    char sep = gSCSSeparator ? gSCSSeparator : ':';
     char marker[8] = "";
 
     if (gSCS12Hour) {
@@ -512,22 +526,22 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
 
     if (gSCS12Hour && !gSCSAmPmSuffix) {
         if (seconds) {
-            snprintf(out, outLen, "%s%s%d:%02d:%02d",
+            snprintf(out, outLen, "%s%s%d%c%02d%c%02d",
                      gSCSAmPmText, gSCSAmPmSpace ? " " : "",
-                     hour, minute, second);
+                     hour, sep, minute, sep, second);
         } else {
-            snprintf(out, outLen, "%s%s%d:%02d",
+            snprintf(out, outLen, "%s%s%d%c%02d",
                      gSCSAmPmText, gSCSAmPmSpace ? " " : "",
-                     hour, minute);
+                     hour, sep, minute);
         }
         return;
     }
 
-    snprintf(out, outLen, gSCS12Hour ? "%d:%02d" : "%02d:%02d",
-             hour, minute);
+    if (gSCS12Hour) snprintf(out, outLen, "%d%c%02d", hour, sep, minute);
+    else snprintf(out, outLen, "%02d%c%02d", hour, sep, minute);
     if (seconds) {
         size_t len = strlen(out);
-        snprintf(out + len, outLen - len, ":%02d", second);
+        snprintf(out + len, outLen - len, "%c%02d", sep, second);
     }
     if (gSCS12Hour) {
         size_t len = strlen(out);
@@ -539,18 +553,40 @@ static void scs_format_clock(char *out, size_t outLen, bool seconds)
 // Update every cached clock candidate. iOS 27 renders STStatusBarData through
 // -stringValue, so call -setStringValue: when available and also keep -text
 // in sync for plain UILabel copies.
-static int scs_update_candidates(bool showSeconds)
+static bool scs_candidate_alive(SCSCandidate *c)
 {
+    if (!c || !r_is_objc_ptr(c->ptr)) return false;
+    // -superview is a pure query in remote_objc (no settle sleep).
+    uint64_t sv = r_msg2_main(c->ptr, "superview", 0, 0, 0, 0);
+    return r_last_main_ok() && r_is_objc_ptr(sv);
+}
+
+static int scs_update_candidates(bool showSeconds, bool *needRescan)
+{
+    if (needRescan) *needRescan = false;
     if (gSCSCandidateCount <= 0) return 0;
     gSCSBudget = 256;
     char formatted[64] = {0};
     scs_format_clock(formatted, sizeof(formatted), showSeconds);
+
+    // Like jinsb's timer: skip the write when the rendered string did not
+    // change (e.g. the NiceBar Lite apply that runs inside the same second).
+    if (gSCSLastWritten[0] && strcmp(gSCSLastWritten, formatted) == 0) {
+        int alive = 0;
+        for (int i = 0; i < gSCSCandidateCount; i++) {
+            if (scs_candidate_alive(&gSCSCandidates[i])) alive++;
+        }
+        if (alive > 0) return alive;
+        if (needRescan) *needRescan = true;
+        return 0;
+    }
+
     uint64_t ns = scs_nsstring_utf8(formatted);
     if (!r_is_objc_ptr(ns)) return 0;
     int okCount = 0;
     for (int i = 0; i < gSCSCandidateCount; i++) {
         SCSCandidate *c = &gSCSCandidates[i];
-        if (!r_is_objc_ptr(c->ptr)) continue;
+        if (!scs_candidate_alive(c)) continue;
         bool ok = false;
         if (c->hasStringValue && gSCSBudget > 2) {
             if (scs_spend()) {
@@ -565,6 +601,8 @@ static int scs_update_candidates(bool showSeconds)
         if (ok) okCount++;
     }
     scs_release_remote_obj(ns);
+    if (okCount > 0) snprintf(gSCSLastWritten, sizeof(gSCSLastWritten), "%s", formatted);
+    if (okCount <= 0) gSCSLastWritten[0] = '\0';
     return okCount;
 }
 
@@ -585,68 +623,40 @@ static bool scs_refresh_candidates(void)
     if (!found) {
         memcpy(gSCSCandidates, backup, sizeof(gSCSCandidates));
         gSCSCandidateCount = backupCount;
+    } else {
+        // New pointers must get the text again even inside the same second.
+        gSCSLastWritten[0] = '\0';
     }
     return found;
-}
-
-// Cheap per-tick rebind: re-read the recursiveDescription of the windows that
-// currently host clock candidates and pick up any rebuilt STUIStatusBarStringView
-// (status-bar icon changes, app switches, returning to the Home Screen).
-static bool scs_rebind_from_cached_windows(void)
-{
-    if (gSCSCandidateCount <= 0) return false;
-    uint64_t wins[kSCSMaxCandidates];
-    int idxs[kSCSMaxCandidates];
-    char clss[kSCSMaxCandidates][64];
-    int n = 0;
-    for (int i = 0; i < gSCSCandidateCount; i++) {
-        uint64_t w = gSCSCandidates[i].win;
-        if (!r_is_objc_ptr(w)) continue;
-        bool dup = false;
-        for (int j = 0; j < n; j++) if (wins[j] == w) { dup = true; break; }
-        if (dup) continue;
-        wins[n] = w;
-        idxs[n] = gSCSCandidates[i].winIdx;
-        snprintf(clss[n], sizeof(clss[n]), "%s", gSCSCandidates[i].winCls);
-        n++;
-    }
-    if (n == 0) return false;
-
-    SCSCandidate backup[kSCSMaxCandidates];
-    int backupCount = gSCSCandidateCount;
-    memcpy(backup, gSCSCandidates, sizeof(gSCSCandidates));
-
-    gSCSBudget = 160;
-    gSCSCandidateCount = 0;
-    bool quiet = gSCSQuiet;
-    gSCSQuiet = true;
-    for (int i = 0; i < n; i++) {
-        scs_collect_from_window(wins[i], idxs[i], clss[i]);
-    }
-    gSCSQuiet = quiet;
-    if (gSCSCandidateCount == 0) {
-        memcpy(gSCSCandidates, backup, sizeof(gSCSCandidates));
-        gSCSCandidateCount = backupCount;
-        return false;
-    }
-    return true;
 }
 
 bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
 {
     if (gSCSLookupFailed) return false;
+    // Every remote call otherwise sleeps the legacy 50 ms settle on the app
+    // side; the per-second clock write must not pay that.
+    uint32_t oldSettleUS = r_settle_us(0);
+    bool result = false;
 
     if (!gSCSActive) {
-        if (!showSeconds) return true;
+        if (!showSeconds) {
+            r_settle_us(oldSettleUS);
+            return true;
+        }
         gSCSBudget = kSCSLookupBudget;
         if (!scs_find_clock_candidates()) {
             gSCSLookupFailed = true;
             printf("[CLOCKSEC] system status-bar clock label not found; "
                    "falling back to overlay (no further lookups)\n");
+            r_settle_us(oldSettleUS);
             return false;
         }
         gSCSActive = true;
         gSCSLastRefreshTime = time(NULL);
+        gSCSLastMinuteRescan = -1;
+        gSCSMinuteRescanCount = 0;
+        gSCSLastRescanMs = 0;
+        gSCSLastWritten[0] = '\0';
         const char *sample = gSCSCandidates[0].orig;
         bool ours = (strchr(sample, ':') != strrchr(sample, ':'));
         if (!ours) scs_parse_ampm(sample);
@@ -655,47 +665,56 @@ bool statusbar_clock_seconds_apply_in_session(bool showSeconds)
     time_t now = time(NULL);
     struct tm nowTm;
     localtime_r(&now, &nowTm);
+    uint64_t nowMs = scs_now_ms();
+
     if (showSeconds && gSCSActive) {
-        uint64_t nowMs = scs_now_ms();
-        if (nowMs - gSCSLastRebindMs >= 1000) {
-            gSCSLastRebindMs = nowMs;
-            bool rebound = scs_rebind_from_cached_windows();
-            if (!rebound && (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 3)) {
-                gSCSLastRefreshTime = now;
-                scs_refresh_candidates();
+        // Rebuild detection without the heavy per-second view-tree walk:
+        //   * a detached view is caught by -superview in scs_update_candidates
+        //   * a rebuilt copy is picked up by one scan at the minute edge
+        //   * a slow 20 s safety scan catches anything else
+        time_t minuteKey = now / 60;
+        bool minuteEdge = false;
+        if (minuteKey != gSCSLastMinuteRescan) {
+            if (nowTm.tm_sec <= 2) {
+                minuteEdge = true;
+                gSCSMinuteRescanCount = 1;
+            } else {
+                gSCSMinuteRescanCount = 0;
             }
+            gSCSLastMinuteRescan = minuteKey;
+        } else if (nowTm.tm_sec <= 2 && gSCSMinuteRescanCount == 1) {
+            minuteEdge = true;
+            gSCSMinuteRescanCount = 2;
         }
-    }
-    if (showSeconds && gSCSActive) {
-        // Periodic full rescan (a few seconds apart) picks up a rebuilt status
-        // bar in another window without hammering SpringBoard every tick.
-        if (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 5) {
-            gSCSLastRefreshTime = now;
-            bool refreshed = scs_refresh_candidates();
-            if (!refreshed) {
-                printf("[CLOCKSEC][DIAG] periodic refresh found no candidates\n");
-            }
+        bool stale = (gSCSLastRescanMs == 0) || (nowMs - gSCSLastRescanMs >= 20000);
+        bool cooldownOK = (nowMs - gSCSLastRescanMs >= 900);
+        if ((minuteEdge || stale) && cooldownOK) {
+            gSCSLastRescanMs = nowMs;
+            bool found = scs_refresh_candidates();
+            if (!found) printf("[CLOCKSEC][DIAG] periodic rescan found no candidates\n");
         }
     }
 
-    int okCount = scs_update_candidates(showSeconds);
-    if (okCount == 0 && showSeconds && gSCSActive &&
-        (gSCSLastRefreshTime == 0 || now - gSCSLastRefreshTime >= 5)) {
-        gSCSLastRefreshTime = now;
+    bool needRescan = false;
+    int okCount = scs_update_candidates(showSeconds, &needRescan);
+    if (needRescan && showSeconds && gSCSActive &&
+        (nowMs - gSCSLastRescanMs >= 1500)) {
+        gSCSLastRescanMs = scs_now_ms();
         bool refreshed = scs_refresh_candidates();
-        printf("[CLOCKSEC][DIAG] write failed; rescan ok=%d candidates=%d\n",
+        printf("[CLOCKSEC][DIAG] detached clock view; rescan ok=%d candidates=%d\n",
                refreshed ? 1 : 0, gSCSCandidateCount);
-        if (refreshed) okCount = scs_update_candidates(showSeconds);
+        if (refreshed) okCount = scs_update_candidates(showSeconds, NULL);
     }
-    bool ok = okCount > 0;
-    if (ok) {
+    result = okCount > 0;
+    if (result) {
         char formatted[64] = {0};
-        if (showSeconds) scs_format_clock(formatted, sizeof(formatted), true);
+        scs_format_clock(formatted, sizeof(formatted), showSeconds);
         printf("[CLOCKSEC] %s '%s' ok=%d/%d\n",
                showSeconds ? "seconds" : "restore", formatted,
                okCount, gSCSCandidateCount);
     }
-    return ok;
+    r_settle_us(oldSettleUS);
+    return result;
 }
 
 bool statusbar_clock_seconds_stop_in_session(void)
@@ -704,7 +723,9 @@ bool statusbar_clock_seconds_stop_in_session(void)
         statusbar_clock_seconds_forget_remote_state();
         return true;
     }
-    int okCount = scs_update_candidates(false);
+    uint32_t oldSettleUS = r_settle_us(0);
+    int okCount = scs_update_candidates(false, NULL);
+    r_settle_us(oldSettleUS);
     printf("[CLOCKSEC] stopped ok=%d/%d\n", okCount, gSCSCandidateCount);
     statusbar_clock_seconds_forget_remote_state();
     return okCount > 0;
@@ -717,6 +738,10 @@ void statusbar_clock_seconds_forget_remote_state(void)
     gSCSLookupFailed = false;
     gSCSActive = false;
     gSCSLastRefreshTime = 0;
-    gSCSLastRebindMs = 0;
+    gSCSLastMinuteRescan = -1;
+    gSCSMinuteRescanCount = 0;
+    gSCSLastRescanMs = 0;
+    gSCSLastWritten[0] = '\0';
+    gSCSSeparator = ':';
     gSCSBudget = kSCSLookupBudget;
 }

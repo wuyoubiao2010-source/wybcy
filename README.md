@@ -302,11 +302,13 @@ SpringBoard and related daemons to break things on other releases.
 - **NSBar**: compact live download/upload speed overlay for the status bar,
   with selectable corner/center positions. Ported from
   [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
-- **NiceBar Lite**: either rewrites the stock status-bar clock in place to
-  show seconds (`HH:mm:ss`) with no floating window, or shows configurable
-  status-bar-adjacent labels for custom text, date/time formats, battery,
-  memory, traffic, uptime, IP address, disk, thermal state, and other live
-  readouts. Ported from
+- **NiceBar Lite**: rewrites the stock status-bar clock in place to show
+  seconds (`HH:mm:ss`) while configured status-bar slots (network speed,
+  battery, weather, ...) keep rendering beside it, and also offers
+  configurable labels for custom text, date/time formats, memory, traffic,
+  uptime, IP address, disk, thermal state, and other live readouts. Clock
+  recount and network-speed sampling were tightened after
+  [`34306/jinsb`](https://github.com/34306/jinsb) (2nd / NetHUD). Ported from
   [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
 
 ### Home Screen Layout
